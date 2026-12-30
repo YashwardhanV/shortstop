@@ -45,9 +45,13 @@ The defaults match `docker-compose.yml`. Copy `.env.example` to `.env` to change
 | `NEEDS_PROOF` | 20 | One piece of proof is missing or contradicts another |
 
 - **Real records, not summaries.** Each case is spread over orders, payments, authorisation logs, invoices, refunds, bank lines, courier scans and chats, among 240 earlier orders with nothing wrong.
-- **False leads.** Customers complain in cases the store should win. A parcel is signed for at a stranger's address. A refund reaches the bank but is too small.
-- **Checked twice.** The tests judge all 100 cases again from the records, without the generator's code, and must reach the recorded answer.
+- **Reading decides most of them.** 57 of the 100 cases get another answer if the chats and courier notes are ignored. A scan says "signed for" and its note says the agent signed it himself. A customer complains, then finds the parcel. A thief explains the new phone just as a real customer would.
+- **The deciding message is buried.** Half the chats have 7 messages or more, with small talk in between and some of it in Hinglish.
+- **Some kinds are saved for the end.** Practice shows 30 kinds of case. The locked set has 12 more, so learning the practice cases by heart won't be enough.
+- **Checked twice.** The tests judge all 100 cases again from the records, without the generator's code. What each message means comes from [a table made by hand](tests/readings.py), and an unlisted message fails the tests.
 - **Repeatable.** The seed is fixed. A test fails if the cases ever change, because scores only compare on the same cases.
+
+**What they still don't test:** the messages are short and clear, each deciding one has only one to three wordings, and the locked cases reuse the wordings from practice. Real customers are vaguer than this.
 
 The answers are in their own Postgres schema, `answers`. The agent's login, `oppslab_agent`, can read the records and is refused everything else. A test logs in as the agent to prove it.
 
@@ -63,9 +67,9 @@ It can't judge meaning. "The customer was rude" passes if it cites any real reco
 
 ## The baseline to beat
 
-Plain rules answer only when structured records settle a case, and never read a chat. On the 30 practice cases they got **25 right, 0 wrong, and left 5 for the agent** ([full table](reports/rules-baseline.md)).
+Plain rules answer only when structured records settle a case, and never read a chat. On the 30 practice cases they got **10 right and 6 wrong, and left 14 for the agent** ([full table](reports/rules-baseline.md)).
 
-**That is a warning about the data, not a result to be proud of.** The same author made up the cases and the rules, and the cases are tidy: only 17 of the 100 turn on what somebody wrote. An agent can barely show its worth on so few, so the cases need to get harder before one is built.
+The 6 mistakes are all cases where the records look settled and somebody's words say otherwise. An agent has to get those right too, not only the ones the rules leave.
 
 ## Razorpay's test disputes
 

@@ -8,7 +8,7 @@ from oppslab.casefile import CaseFile
 from oppslab.draft import MAX_LENGTH, Draft, Sentence, find_problems
 from oppslab.models import CourierEvent
 from oppslab.rulebook import IST, Reason
-from oppslab.testdata.generator import World
+from oppslab.testdata.world import World
 
 
 @pytest.fixture

@@ -98,7 +98,7 @@ def about_a_refund(file: CaseFile) -> Answer | None:
 
 
 def about_two_charges(file: CaseFile) -> Answer | None:
-    """Two orders are two purchases. One order with two charges is a mistake."""
+    """Two delivered orders are two purchases. One order charged twice is a mistake."""
     reason = Reason.CHARGED_TWICE
     answer = refund_answer(file, reason)
     if answer:
@@ -106,11 +106,15 @@ def about_two_charges(file: CaseFile) -> Answer | None:
     if len(file.charges) != 2:
         return None
     first, second = file.charges
+    invoices, logs = invoice(file, reason), authorisation_log(file, reason)
     if first.order_id == second.order_id:
-        return accept(first, second)
-    proof = (invoice(file, reason), authorisation_log(file, reason))
-    if all(proof):
-        return Answer(Recommendation.FIGHT, proof[0] + proof[1])
+        # Each charge has its own invoice, so it may be two pieces after all.
+        return None if invoices else accept(first, second)
+    events = file.events("TO_CUSTOMER")
+    if not events or events[-1].status != "DELIVERED":
+        return None
+    if invoices and logs:
+        return Answer(Recommendation.FIGHT, invoices + logs)
     return needs_proof(first, second)
 
 

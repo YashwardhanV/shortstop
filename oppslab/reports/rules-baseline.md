@@ -1,14 +1,14 @@
 # Rules baseline
 
-On the 30 practice cases, plain rules got 25 right and 0 wrong, and left 5 for the agent. Customers who were right but would have been fought: 0.
+On the 30 practice cases, plain rules got 10 right and 6 wrong, and left 14 for the agent. Customers who were right but would have been fought: 1.
 
 | What the customer says | Right | Wrong | Left for the agent |
 |---|---|---|---|
-| GOODS_NOT_RECEIVED | 6 | 0 | 2 |
-| REFUND_NOT_PROCESSED | 7 | 0 | 1 |
-| CHARGED_TWICE | 7 | 0 | 0 |
-| NOT_RECOGNISED | 5 | 0 | 2 |
-| **Total** | **25** | **0** | **5** |
+| GOODS_NOT_RECEIVED | 2 | 1 | 5 |
+| REFUND_NOT_PROCESSED | 2 | 2 | 3 |
+| CHARGED_TWICE | 4 | 2 | 2 |
+| NOT_RECOGNISED | 2 | 1 | 4 |
+| **Total** | **10** | **6** | **14** |
 
 The rules never read a chat. The 70 locked cases were not used.
 

@@ -12,14 +12,9 @@ from worlds import file_for, new_start
 from oppslab.models import Payment, Recommendation
 from oppslab.rulebook import Reason
 from oppslab.rules import recommend
-from oppslab.testdata.generator import (
-    LIKES_IT,
-    Purchase,
-    Start,
-    World,
-    charged_again,
-    returned_in_time,
-)
+from oppslab.testdata.recipes import charged_again, returned_in_time, second_order
+from oppslab.testdata.words import LIKES_IT
+from oppslab.testdata.world import Purchase, Start, World
 
 FIGHT, ACCEPT, NEEDS_PROOF = Recommendation
 
@@ -148,6 +143,26 @@ def test_three_charges_are_left_for_a_reader(
 ) -> None:
     bought, extra = charged_again(world, start)
     world.pay(bought.order, start.network, wait=900)
+
+    assert answer(session, world, extra, Reason.CHARGED_TWICE) is None
+
+
+def test_a_second_order_that_never_shipped_is_left_for_a_reader(
+    session: Session, world: World, start: Start
+) -> None:
+    """It has an invoice and a log, but nothing shows that it was a real purchase."""
+    _, payment, _ = second_order(world, start, shipped=False)
+    world.invoice(payment)
+
+    assert answer(session, world, payment, Reason.CHARGED_TWICE) is None
+
+
+def test_two_invoices_on_one_order_are_left_for_a_reader(
+    session: Session, world: World, start: Start
+) -> None:
+    """Two pieces, or one piece billed twice."""
+    _, extra = charged_again(world, start)
+    world.invoice(extra)
 
     assert answer(session, world, extra, Reason.CHARGED_TWICE) is None
 

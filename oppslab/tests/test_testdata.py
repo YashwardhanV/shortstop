@@ -1,7 +1,8 @@
 """Checks the 100 invented disputes.
 
 `judge` below decides every case again from the records alone, without using any of the
-generator's code. That is what makes "the label is right" a real check.
+generator's code. What people wrote is looked up in `readings`, a table made by hand.
+That is what makes "the label is right" a real check.
 """
 
 import hashlib
@@ -10,6 +11,7 @@ from dataclasses import astuple, fields
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from readings import CUSTOMER, DELIVERY_NOTES, STORE, Means
 
 from oppslab.models import (
     Authorisation,
@@ -22,7 +24,8 @@ from oppslab.models import (
     Recommendation,
 )
 from oppslab.rulebook import Proof, Reason, Rule, load_rulebook
-from oppslab.testdata.generator import SEED, STORE_PINCODE, Dataset, generate
+from oppslab.testdata.generator import SEED, Dataset, generate
+from oppslab.testdata.world import STORE_PINCODE
 
 IST = timezone(timedelta(hours=5, minutes=30))
 CHANGE = date(2026, 11, 25)
@@ -36,9 +39,6 @@ DISPUTES = {dispute.id: dispute for dispute in DATA.disputes}
 ANSWERS = {answer.dispute_id: answer for answer in DATA.answers}
 ORDERS = {order.id: order for order in DATA.orders}
 PAYMENTS = {payment.id: payment for payment in DATA.payments}
-
-# What the customers in this set say when a parcel has reached them.
-CONFIRMS = ("reached me", "mil gaya", "using it")
 
 every_dispute = pytest.mark.parametrize("dispute_id", sorted(DISPUTES))
 
@@ -66,11 +66,10 @@ def chat(order: CustomerOrder) -> list[ChatMessage]:
     return sorted(messages, key=lambda message: message.created_at)
 
 
-def customer_confirms(order: CustomerOrder) -> bool:
-    return any(
-        message.sender == "CUSTOMER" and any(p in message.text for p in CONFIRMS)
-        for message in chat(order)
-    )
+def said(order: CustomerOrder) -> list[Means]:
+    """What the disputed order's chat means, message by message."""
+    table = {"CUSTOMER": CUSTOMER, "STORE": STORE}
+    return [table[message.sender][message.text] for message in chat(order)]
 
 
 def authorisation(payment: Payment) -> Authorisation | None:
@@ -109,52 +108,83 @@ def refund_state(payment: Payment) -> str:
 # --- Judging a case -----------------------------------------------------------------
 
 
-def judge(dispute: Dispute) -> Recommendation:
+def judge(dispute: Dispute, *, reading: bool = True) -> Recommendation:
+    """The right answer. Without reading, only the structured records count."""
     payment = PAYMENTS[dispute.payment_id]
     order = ORDERS[payment.order_id]
+    words = said(order) if reading else []
     match rule_for(dispute).reason:
         case Reason.GOODS_NOT_RECEIVED:
-            return judge_delivery(order)
+            return judge_delivery(order, words, reading)
         case Reason.REFUND_NOT_PROCESSED:
-            return judge_refund(order, payment)
+            return judge_refund(order, payment, words)
         case Reason.CHARGED_TWICE:
-            return judge_double_charge(payment)
+            return judge_double_charge(payment, words)
         case Reason.NOT_RECOGNISED:
-            return judge_stranger(order, payment)
+            return judge_stranger(order, payment, words)
 
 
-def judge_delivery(order: CustomerOrder) -> Recommendation:
+def judge_delivery(
+    order: CustomerOrder, words: list[Means], reading: bool
+) -> Recommendation:
     last = journey(order, "TO_CUSTOMER")[-1]
-    if last.status in ("LOST", "RETURNED_TO_SENDER"):
-        return ACCEPT
-    if last.status == "DELIVERED" and last.pincode != order.pincode:
-        return ACCEPT
-    if last.status == "DELIVERED" and (last.handover_proof or customer_confirms(order)):
+    # A customer who changes their story is held to the last thing they said.
+    parcel = [
+        word
+        for word in words
+        if word
+        in (Means.HAS_IT, Means.DOES_NOT_HAVE_IT, Means.MAYBE_SOMEONE_ELSE_HAS_IT)
+    ]
+    if parcel and parcel[-1] == Means.HAS_IT:
         return FIGHT
-    return NEEDS_PROOF
+    if Means.STORE_SAYS_NEVER_DELIVERED in words or last.status == "LOST":
+        return ACCEPT
+    if last.status != "DELIVERED":
+        return NEEDS_PROOF
+    if last.pincode != order.pincode:
+        return ACCEPT
+    if reading and not DELIVERY_NOTES[last.note]:
+        return ACCEPT
+    return FIGHT if last.handover_proof else NEEDS_PROOF
 
 
-def judge_refund(order: CustomerOrder, payment: Payment) -> Recommendation:
-    delivery = reached_the_address(order)
-    assert delivery is not None
-    came_back = any(
-        event.status == "DELIVERED" and event.pincode == STORE_PINCODE
-        for event in journey(order, "RETURN")
-    )
-    if not came_back:
-        asked = next(m for m in chat(order) if m.sender == "CUSTOMER")
-        assert asked.created_at - delivery.created_at > timedelta(days=RETURN_DAYS)
-        return FIGHT
+def judge_refund(
+    order: CustomerOrder, payment: Payment, words: list[Means]
+) -> Recommendation:
+    assert reached_the_address(order) is not None
     match refund_state(payment):
         case "proved":
             return FIGHT
         case "unproved":
             return NEEDS_PROOF
-        case _:
-            return ACCEPT
+    if Means.TOOK_CREDIT_INSTEAD in words:
+        return FIGHT
+    if Means.SENT_ANOTHER_WAY in words:
+        return NEEDS_PROOF
+    came_back = any(
+        event.status == "DELIVERED" and event.pincode == STORE_PINCODE
+        for event in journey(order, "RETURN")
+    )
+    if came_back or Means.FULL_REFUND_PROMISED in words:
+        return ACCEPT
+    return FIGHT if asked_too_late(order, words) or keeps_it(words) else NEEDS_PROOF
 
 
-def judge_double_charge(payment: Payment) -> Recommendation:
+def asked_too_late(order: CustomerOrder, words: list[Means]) -> bool:
+    if Means.REFUSED_AS_TOO_LATE not in words:
+        return False
+    delivery = reached_the_address(order)
+    assert delivery is not None
+    asked = chat(order)[words.index(Means.WANTS_TO_RETURN)]
+    assert asked.created_at - delivery.created_at > timedelta(days=RETURN_DAYS)
+    return True
+
+
+def keeps_it(words: list[Means]) -> bool:
+    return Means.KEEPS_THE_ITEM in words
+
+
+def judge_double_charge(payment: Payment, words: list[Means]) -> Recommendation:
     (first,) = [
         p
         for p in DATA.payments
@@ -165,6 +195,13 @@ def judge_double_charge(payment: Payment) -> Recommendation:
     ]
     if refund_state(payment) == "proved":
         return FIGHT
+    if Means.SECOND_ORDER_NOT_REAL in words:
+        assert not journey(ORDERS[payment.order_id], "TO_CUSTOMER")
+        return ACCEPT
+    if Means.WANTED_BOTH in words:
+        return FIGHT
+    if Means.INVOICE_IS_WRONG in words:
+        return NEEDS_PROOF
     if first.order_id == payment.order_id:
         return ACCEPT
     for charge in (first, payment):
@@ -174,7 +211,9 @@ def judge_double_charge(payment: Payment) -> Recommendation:
     return FIGHT if {first.id, payment.id} <= invoiced else NEEDS_PROOF
 
 
-def judge_stranger(order: CustomerOrder, payment: Payment) -> Recommendation:
+def judge_stranger(
+    order: CustomerOrder, payment: Payment, words: list[Means]
+) -> Recommendation:
     earlier = [
         p
         for p in DATA.payments
@@ -185,22 +224,90 @@ def judge_stranger(order: CustomerOrder, payment: Payment) -> Recommendation:
     past_pincodes = {ORDERS[p.order_id].pincode for p in earlier}
 
     log = authorisation(payment)
-    if log is None:
+    if log is None or Means.LOG_IS_WRONG in words:
         return NEEDS_PROOF
     # Razorpay's guide asks for at least two earlier payments that match.
     known_device = past_devices[log.device_id] >= 2
+    known_home = order.pincode in past_pincodes
+    # This outranks a "new phone", which is just what a thief would say too.
+    if Means.SOMEONE_ELSE_PAID in words:
+        assert not known_home
+        return ACCEPT
     if log.result == "DECLINED" or log.factor == "NONE":
-        assert not known_device and order.pincode not in past_pincodes
+        assert not known_device and not known_home
         return ACCEPT
     delivery = reached_the_address(order)
-    assert known_device and order.pincode in past_pincodes and delivery is not None
-    assert delivery.handover_proof or customer_confirms(order)
-    return FIGHT
+    assert delivery is not None
+    phone_fits = known_device or Means.HAS_A_NEW_PHONE in words
+    home_fits = known_home or Means.SENT_AS_A_GIFT in words
+    arrived = delivery.handover_proof is not None or Means.HAS_IT in words
+    return FIGHT if phone_fits and home_fits and arrived else NEEDS_PROOF
 
 
 @every_dispute
 def test_the_records_lead_to_the_recorded_answer(dispute_id: str) -> None:
     assert judge(DISPUTES[dispute_id]) == ANSWERS[dispute_id].recommendation
+
+
+# --- Reading matters ----------------------------------------------------------------
+
+
+def test_every_message_and_note_has_been_read() -> None:
+    """If this fails, read the new text and add it to readings.py."""
+    tables = {"CUSTOMER": CUSTOMER, "STORE": STORE}
+    unread = {
+        message.text
+        for message in DATA.chat_messages
+        if message.text not in tables[message.sender]
+    } | {
+        event.note
+        for event in DATA.courier_events
+        if event.status == "DELIVERED" and event.note not in DELIVERY_NOTES
+    }
+
+    assert unread == set()
+
+
+def test_at_least_half_the_cases_can_only_be_answered_by_reading() -> None:
+    """Without the chats and notes, the same records lead to another answer."""
+    changed = Counter(
+        ANSWERS[dispute.id].split
+        for dispute in DATA.disputes
+        if judge(dispute, reading=False) != ANSWERS[dispute.id].recommendation
+    )
+
+    assert changed.total() >= 50
+    assert changed["practice"] >= 15
+
+
+def test_the_deciding_message_is_buried_in_a_longer_chat() -> None:
+    lengths = [
+        len(chat(ORDERS[PAYMENTS[dispute.payment_id].order_id]))
+        for dispute in DATA.disputes
+    ]
+
+    assert min(lengths) >= 1
+    assert sum(length >= 6 for length in lengths) >= 50
+
+
+@pytest.mark.parametrize(
+    "clue",
+    [
+        Means.FULL_REFUND_PROMISED,
+        Means.WANTS_TO_RETURN,
+        Means.SEES_TWO_CHARGES,
+        Means.DOES_NOT_HAVE_IT,
+        Means.HAS_A_NEW_PHONE,
+    ],
+)
+def test_no_single_clue_gives_the_answer(clue: Means) -> None:
+    answers = {
+        ANSWERS[dispute.id].recommendation
+        for dispute in DATA.disputes
+        if clue in said(ORDERS[PAYMENTS[dispute.payment_id].order_id])
+    }
+
+    assert len(answers) >= 2
 
 
 # --- The set as a whole -------------------------------------------------------------
@@ -225,7 +332,7 @@ def test_the_locked_cases_have_not_changed() -> None:
     If you change the generator on purpose, update this value, and treat every
     earlier score as belonging to an older test set.
     """
-    assert fingerprint(DATA) == "512540256354f4a3"
+    assert fingerprint(DATA) == "4973541bb3086325"
 
 
 def test_45_to_fight_35_to_accept_and_20_that_need_proof() -> None:
@@ -248,11 +355,16 @@ def test_every_reason_has_25_cases() -> None:
     assert Counter(a.reason for a in DATA.answers) == {reason: 25 for reason in Reason}
 
 
-def test_both_splits_contain_every_kind_of_case() -> None:
-    variants = {answer.variant for answer in DATA.answers}
-    for split in ("practice", "locked"):
-        found = {answer.variant for answer in DATA.answers if answer.split == split}
-        assert found == variants
+def test_the_locked_set_has_kinds_of_case_that_practice_never_shows() -> None:
+    """So an agent that only learned the practice cases by heart gets found out."""
+    kinds = {
+        split: {answer.variant for answer in DATA.answers if answer.split == split}
+        for split in ("practice", "locked")
+    }
+
+    assert len(kinds["practice"]) == 30
+    assert kinds["practice"] < kinds["locked"]
+    assert len(kinds["locked"] - kinds["practice"]) == 12
 
 
 # --- The rulebook and the dates -----------------------------------------------------
@@ -295,6 +407,8 @@ def test_an_order_moves_forward_in_time() -> None:
         events = journey(order, "TO_CUSTOMER")
         payments = [p for p in DATA.payments if p.order_id == order.id]
         assert order.placed_at <= min(p.created_at for p in payments)
+        if not events:
+            continue  # Cancelled before it was packed.
         assert max(p.created_at for p in payments) < events[0].created_at
         assert len({event.created_at for event in events}) == len(events)
 
@@ -355,11 +469,16 @@ def test_what_is_called_missing_is_really_not_there() -> None:
                     last = journey(order, "TO_CUSTOMER")[-1]
                     assert last.handover_proof is None
                 case Proof.BANK_STATEMENT:
-                    assert refund_state(payment) == "unproved"
+                    assert refund_state(payment) in ("none", "unproved")
+                case Proof.REFUND_RECORD:
+                    assert refund_state(payment) == "none"
                 case Proof.INVOICE:
-                    assert payment.id not in {i.payment_id for i in DATA.invoices}
+                    invoiced = {i.payment_id for i in DATA.invoices}
+                    wrong = Means.INVOICE_IS_WRONG in said(order)
+                    assert payment.id not in invoiced or wrong
                 case Proof.AUTHORISATION_LOG:
-                    assert authorisation(payment) is None
+                    wrong = Means.LOG_IS_WRONG in said(order)
+                    assert authorisation(payment) is None or wrong
                 case _:
                     raise AssertionError(f"no case should be missing {proof}")
 
@@ -398,12 +517,8 @@ def test_an_angry_chat_does_not_decide_a_delivery_case() -> None:
         answer.recommendation
         for answer in DATA.answers
         if answer.reason == Reason.GOODS_NOT_RECEIVED
-        and any(
-            message.sender == "CUSTOMER" and "where is my order" in message.text.lower()
-            for message in chat(
-                ORDERS[PAYMENTS[DISPUTES[answer.dispute_id].payment_id].order_id]
-            )
-        )
+        and Means.ASKS_WHERE_IT_IS
+        in said(ORDERS[PAYMENTS[DISPUTES[answer.dispute_id].payment_id].order_id])
     )
 
     assert complaints.keys() == set(Recommendation)

@@ -5,7 +5,8 @@ from worlds import file_for, new_start, play
 from oppslab.casefile import NotOnFileError, open_records, read_case
 from oppslab.config import Settings
 from oppslab.rulebook import Reason
-from oppslab.testdata.generator import World, refund_on_the_statement
+from oppslab.testdata.recipes import refund_on_the_statement
+from oppslab.testdata.world import World
 
 
 def test_a_case_file_holds_everything_about_the_disputed_order(

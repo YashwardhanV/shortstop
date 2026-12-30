@@ -8,13 +8,12 @@ from oppslab.casefile import CaseFile, read_case
 from oppslab.models import Payment, Record
 from oppslab.rulebook import Reason
 from oppslab.testdata.generator import (
-    Recipe,
-    Start,
-    World,
     add_earlier_orders,
     raise_dispute,
     rule_in_force,
 )
+from oppslab.testdata.recipes import Recipe
+from oppslab.testdata.world import Start, World
 
 PLACED_AT = datetime(2026, 11, 2, 6, 0, tzinfo=UTC)
 RAISED_AT = PLACED_AT + timedelta(days=30)

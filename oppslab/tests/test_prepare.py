@@ -9,9 +9,8 @@ from worlds import RAISED_AT, file_for, new_start, play
 from oppslab.casefile import CaseFile
 from oppslab.prepare import Prepared, Stopped, prepare
 from oppslab.rulebook import Proof, Reason
-from oppslab.testdata.generator import (
+from oppslab.testdata.recipes import (
     Recipe,
-    World,
     bare_scan_and_a_denial,
     extra_charge_given_back,
     handed_over_with_proof,
@@ -19,7 +18,6 @@ from oppslab.testdata.generator import (
     left_at_wrong_pincode,
     log_not_found,
     one_order_two_charges,
-    refund_bounced,
     refund_never_sent,
     refund_not_on_the_statement,
     refund_on_the_statement,
@@ -28,6 +26,7 @@ from oppslab.testdata.generator import (
     two_real_orders,
     usual_phone_usual_home,
 )
+from oppslab.testdata.world import World
 
 DELIVERY = Reason.GOODS_NOT_RECEIVED
 REFUND = Reason.REFUND_NOT_PROCESSED
@@ -113,7 +112,6 @@ def test_a_dispute_without_a_code_goes_to_a_person(file: CaseFile) -> None:
         (refund_not_on_the_statement, REFUND, {Proof.BANK_STATEMENT}),
         (statement_disagrees, REFUND, {Proof.BANK_STATEMENT}),
         (refund_never_sent, REFUND, {Proof.REFUND_RECORD, Proof.BANK_STATEMENT}),
-        (refund_bounced, REFUND, {Proof.REFUND_RECORD, Proof.BANK_STATEMENT}),
         # The UPI rule for a double charge also asks for a refund record.
         (two_real_orders, TWICE, {Proof.REFUND_RECORD}),
         (second_invoice_not_found, TWICE, {Proof.INVOICE, Proof.REFUND_RECORD}),
