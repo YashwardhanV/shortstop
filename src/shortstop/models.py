@@ -1,0 +1,215 @@
+"""The database tables. Every amount is whole paise.
+
+The agent's login can read the tables in the public schema. The answer key lives in
+the separate `answers` schema, which that login cannot open.
+"""
+
+from datetime import date, datetime
+from uuid import UUID
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column
+
+from shortstop.causes import Cause
+
+CASE_STATUSES = (
+    "AMOUNT_MISMATCH",
+    "ACCOUNT_MISMATCH",
+    "DATE_MISMATCH",
+    "MISSING_IN_LEDGER",
+    "MISSING_IN_GATEWAY",
+)
+
+
+def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
+    allowed = ", ".join(f"'{value}'" for value in values)
+    return CheckConstraint(f"{column} IN ({allowed})", name=f"{column}_allowed")
+
+
+class Base(MappedAsDataclass, DeclarativeBase, kw_only=True):
+    type_annotation_map = {
+        int: BigInteger,
+        str: Text,
+        datetime: DateTime(timezone=True),
+        list[str]: ARRAY(Text),
+    }
+
+
+class Payment(Base):
+    __tablename__ = "payment"
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="amount_positive"),)
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    order_id: Mapped[str] = mapped_column(index=True)
+    customer_id: Mapped[str] = mapped_column(index=True)
+    account_number: Mapped[str]
+    amount_paise: Mapped[int]
+    status: Mapped[str]
+    method: Mapped[str]
+    created_at: Mapped[datetime]
+
+
+class Refund(Base):
+    __tablename__ = "refund"
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="amount_positive"),)
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payment.id"), index=True)
+    amount_paise: Mapped[int]
+    status: Mapped[str]
+    created_at: Mapped[datetime]
+
+
+class SettlementLine(Base):
+    """One row of Razorpay's settlement report, with Razorpay's own column names.
+
+    `amount`, `fee`, `tax`, `debit` and `credit` are paise, as Razorpay sends them.
+    `fee` already includes `tax`. On a payment row the payment is `entity_id`, and
+    `payment_id` is empty; on a refund row it is the other way round.
+    """
+
+    __tablename__ = "settlement_line"
+    __table_args__ = (
+        one_of("type", ("payment", "refund", "transfer", "adjustment")),
+        CheckConstraint(
+            "amount >= 0 AND fee >= 0 AND tax >= 0 AND debit >= 0 AND credit >= 0",
+            name="amounts_not_negative",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    entity_id: Mapped[str] = mapped_column(index=True)
+    type: Mapped[str]
+    debit: Mapped[int]
+    credit: Mapped[int]
+    amount: Mapped[int]
+    currency: Mapped[str]
+    fee: Mapped[int]
+    tax: Mapped[int]
+    on_hold: Mapped[bool]
+    settled: Mapped[bool]
+    created_at: Mapped[datetime]
+    settled_at: Mapped[datetime | None]
+    settlement_id: Mapped[str | None] = mapped_column(index=True)
+    posted_at: Mapped[datetime | None]
+    credit_type: Mapped[str | None]
+    description: Mapped[str | None]
+    notes: Mapped[str | None]
+    payment_id: Mapped[str | None] = mapped_column(index=True)
+    settlement_utr: Mapped[str | None]
+    order_id: Mapped[str | None]
+    order_receipt: Mapped[str | None]
+    method: Mapped[str | None]
+    card_network: Mapped[str | None]
+    card_issuer: Mapped[str | None]
+    card_type: Mapped[str | None]
+    dispute_id: Mapped[str | None]
+
+
+class LedgerEntry(Base):
+    """One line in the merchant's books. Money in is positive, money out negative."""
+
+    __tablename__ = "ledger_entry"
+    __table_args__ = (
+        one_of("entry_type", ("PAYMENT", "FEE", "REFUND", "TRANSFER")),
+        CheckConstraint(
+            "(entry_type = 'PAYMENT') = (amount_paise > 0) AND amount_paise <> 0",
+            name="sign_matches_type",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    # What the bookkeeper typed as the payment ID. It can be wrong, so no foreign key.
+    reference: Mapped[str] = mapped_column(index=True)
+    account_number: Mapped[str]
+    entry_type: Mapped[str]
+    amount_paise: Mapped[int]
+    entry_date: Mapped[date]
+    description: Mapped[str]
+
+
+class MismatchCase(Base):
+    """One problem to explain, as BalanceTrail reports it."""
+
+    __tablename__ = "mismatch_case"
+    __table_args__ = (
+        UniqueConstraint("balancetrail_run_id", "balancetrail_item_ref"),
+        one_of("status", CASE_STATUSES),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    balancetrail_run_id: Mapped[UUID]
+    # BalanceTrail's API returns no item ID, so this is "line:<number>", or
+    # "ledger:<transaction ID>" for a row that has no line in the gateway file.
+    balancetrail_item_ref: Mapped[str]
+    # The settlement being checked. BalanceTrail doesn't know it, so it can be empty.
+    settlement_id: Mapped[str | None]
+    status: Mapped[str]
+    transaction_id: Mapped[str | None]
+    account_number: Mapped[str | None]
+    gateway_amount_paise: Mapped[int | None]
+    gateway_date: Mapped[date | None]
+    ledger_transaction_id: Mapped[str | None]
+    ledger_account_number: Mapped[str | None]
+    ledger_amount_paise: Mapped[int | None]
+    ledger_date: Mapped[date | None]
+    reason: Mapped[str]
+    # Positive when less money arrived than the books expect. Postgres works it out.
+    difference_paise: Mapped[int] = mapped_column(
+        Computed(
+            "COALESCE(ledger_amount_paise, 0) - COALESCE(gateway_amount_paise, 0)",
+            persisted=True,
+        ),
+        init=False,
+    )
+
+
+class AnswerKey(Base):
+    """The hidden right answer to one test case."""
+
+    __tablename__ = "answer_key"
+    __table_args__ = (
+        one_of("primary_cause", tuple(Cause)),
+        one_of("split", ("practice", "locked")),
+        CheckConstraint(
+            "(primary_cause = 'UNKNOWN') = (unexplained_paise <> 0)",
+            name="only_unknown_is_unexplained",
+        ),
+        {"schema": "answers"},
+    )
+
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("mismatch_case.id"), primary_key=True
+    )
+    split: Mapped[str]
+    primary_cause: Mapped[str]
+    # Which recipe made the case, so a score report can group its failures.
+    variant: Mapped[str]
+    unexplained_paise: Mapped[int]
+
+
+class AnswerComponent(Base):
+    """One cause, the part of the difference it explains, and the records proving it."""
+
+    __tablename__ = "answer_component"
+    __table_args__ = (
+        one_of("cause", tuple(cause for cause in Cause if cause != Cause.UNKNOWN)),
+        {"schema": "answers"},
+    )
+
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("answers.answer_key.case_id"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    cause: Mapped[str]
+    amount_paise: Mapped[int]
+    evidence_ids: Mapped[list[str]]

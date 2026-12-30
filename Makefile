@@ -1,0 +1,24 @@
+.PHONY: check db lint types test migrate data
+
+# Everything CI runs, in one command. Needs Docker and uv.
+check: db lint types test
+
+db:
+	docker compose up -d --wait
+
+lint:
+	uv run ruff check .
+	uv run ruff format --check .
+
+types:
+	uv run mypy
+
+test:
+	uv run pytest -q
+
+migrate: db
+	uv run alembic upgrade head
+
+# Load the 200 test cases and their hidden answer key.
+data: migrate
+	uv run shortstop-testdata
