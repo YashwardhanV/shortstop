@@ -22,6 +22,9 @@ shortstop-baseline = "shortstop.baseline:main"
 shortstop-investigate = "shortstop.investigations:main"
 shortstop-score = "shortstop.score_run:main"
 shortstop-guard = "shortstop.guard_cli:main"
+shortstop-review = "shortstop.review_cli:main"
+shortstop-executor = "shortstop.executor:main"
+shortstop-fake-razorpay = "shortstop.fake_razorpay:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]

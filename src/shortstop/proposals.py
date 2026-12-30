@@ -17,6 +17,7 @@ from shortstop.models import (
     Payment,
     Proposal,
 )
+from shortstop.progress import add_proposal
 
 
 def propose(session: Session, investigation_id: UUID) -> list[UUID]:
@@ -66,8 +67,8 @@ def propose(session: Session, investigation_id: UUID) -> list[UUID]:
         )
         for finding in findings
     ] or [proposal(1, Action.SEND_TO_PERSON, 0, [])]
-    session.add_all(proposals)
-    session.flush()
+    for item in proposals:
+        add_proposal(session, item)
     return [item.id for item in proposals]
 
 

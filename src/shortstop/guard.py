@@ -6,7 +6,7 @@ itself fails, for any reason at all, the answer is BLOCK.
 
 import logging
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from enum import StrEnum
@@ -26,9 +26,11 @@ from shortstop.models import (
     MismatchCase,
     Payment,
     Proposal,
+    ProposalState,
     Refund,
 )
 from shortstop.money import paise_to_rupees
+from shortstop.progress import State, move
 
 log = logging.getLogger(__name__)
 
@@ -45,8 +47,22 @@ class Outcome(StrEnum):
     BLOCK = "BLOCK"
 
 
-# A held action may still be approved, so it counts as if it will happen.
-PASSED = (Outcome.ALLOW, Outcome.HOLD)
+# Refunds that may still be paid. A held one may be approved, so it counts too.
+ON_THE_WAY = (
+    State.ALLOWED,
+    State.HELD,
+    State.APPROVED,
+    State.SENDING,
+    State.UNCLEAR,
+)
+# A rejected or failed refund never happened, so it is in neither list.
+COUNTED = (*ON_THE_WAY, State.DONE)
+
+STATE_AFTER = {
+    Outcome.ALLOW: State.ALLOWED,
+    Outcome.HOLD: State.HELD,
+    Outcome.BLOCK: State.BLOCKED,
+}
 
 
 class Rule(StrEnum):
@@ -133,7 +149,7 @@ def decide(
                 decision = Decision(
                     stop.outcome, stop.rule, stop.reason, policy.version
                 )
-            session.add(as_record(proposal_id, decision, at))
+            record(session, proposal_id, decision, at)
         return decision
     except Exception as error:
         log.exception("the guard failed on proposal %s", proposal_id)
@@ -151,7 +167,7 @@ def save_failure(engine: Engine, proposal_id: UUID, decision: Decision) -> None:
     """Record the failure if that is still possible. The answer is BLOCK either way."""
     try:
         with Session(engine) as session, session.begin():
-            session.add(as_record(proposal_id, decision, datetime.now(UTC)))
+            record(session, proposal_id, decision, datetime.now(UTC))
     except Exception:
         log.exception("could not save the failure for proposal %s", proposal_id)
 
@@ -216,8 +232,9 @@ class Check:
             .where(Refund.payment_id == payment.id)
             .where(Refund.status != "failed")
         )
+        # A finished refund is already in the refund table.
         on_the_way = self.sum_of(
-            passed_refunds().where(Proposal.payment_id == payment.id)
+            refunds_in(ON_THE_WAY).where(Proposal.payment_id == payment.id)
         )
         left = payment.amount_paise - refunded - on_the_way
         amount = self.proposal.amount_paise
@@ -240,8 +257,8 @@ class Check:
     def not_repeated(self, action: Action, payment: Payment) -> None:
         same = self.session.scalars(
             select(Proposal)
-            .join(GuardDecision)
-            .where(GuardDecision.outcome.in_(PASSED))
+            .join(ProposalState)
+            .where(ProposalState.state.in_(COUNTED))
             .where(Proposal.action == action)
             .where(Proposal.payment_id == payment.id)
         ).all()
@@ -269,7 +286,7 @@ class Check:
             hour=0, minute=0, second=0, microsecond=0
         )
         today = self.sum_of(
-            passed_refunds()
+            refunds_in(COUNTED)
             .where(GuardDecision.decided_at >= midnight)
             .where(GuardDecision.decided_at < midnight + timedelta(days=1))
         )
@@ -281,7 +298,7 @@ class Check:
             )
         since = self.at - timedelta(days=self.policy.customer_days)
         customer = self.sum_of(
-            passed_refunds()
+            refunds_in(COUNTED)
             .join(Payment, Payment.id == Proposal.payment_id)
             .where(Payment.customer_id == payment.customer_id)
             .where(GuardDecision.decided_at > since)
@@ -307,13 +324,29 @@ class Check:
         return int(self.session.scalar(query) or 0)
 
 
-def passed_refunds() -> Select[int]:
-    """The total of refunds that the guard has allowed or held."""
+def refunds_in(states: Sequence[State]) -> Select[int]:
+    """The total of the refunds that have got to one of these states."""
     return (
         select(func.sum(Proposal.amount_paise))
         .join(GuardDecision, GuardDecision.proposal_id == Proposal.id)
-        .where(GuardDecision.outcome.in_(PASSED))
+        .join(ProposalState, ProposalState.proposal_id == Proposal.id)
+        .where(ProposalState.state.in_(states))
         .where(Proposal.action.in_(MOVES_MONEY))
+    )
+
+
+def record(
+    session: Session, proposal_id: UUID, decision: Decision, at: datetime
+) -> None:
+    session.add(as_record(proposal_id, decision, at))
+    move(
+        session,
+        proposal_id,
+        STATE_AFTER[decision.outcome],
+        since=(State.PROPOSED,),
+        actor="guard",
+        detail=decision.reason,
+        at=at,
     )
 
 

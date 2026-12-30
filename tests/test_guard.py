@@ -2,17 +2,15 @@
 
 import hashlib
 import logging
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 from uuid import uuid4
 
 import pytest
-from conftest import empty_tables
 from pydantic import ValidationError
 from shop import NOON, RUPEES, Shop
-from sqlalchemy import Engine, create_engine, func, select, text
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session
 
 from shortstop.guard import (
@@ -27,12 +25,6 @@ from shortstop.guard import (
 from shortstop.models import GuardDecision, Proposal
 
 ALLOW, HOLD, BLOCK = Outcome.ALLOW, Outcome.HOLD, Outcome.BLOCK
-
-
-@pytest.fixture
-def shop(engine: Engine) -> Iterator[Shop]:
-    yield Shop(engine)
-    empty_tables(engine)
 
 
 # --- 1. The kill switch -------------------------------------------------------------

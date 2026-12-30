@@ -25,7 +25,8 @@ def clean_up(engine: Engine, test_cases: Dataset) -> Iterator[None]:
     with engine.begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE guard_decision, proposal, investigation_step, "
+                "TRUNCATE audit_event, approval, proposal_state, guard_decision, "
+                "proposal, investigation_step, "
                 "investigation_finding, investigation"
             )
         )

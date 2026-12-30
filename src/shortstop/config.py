@@ -8,7 +8,10 @@ class Settings(BaseSettings):
     """Read from the environment or .env. Defaults match docker-compose.yml."""
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_ignore_empty=True, extra="ignore"
+        env_file=".env",
+        env_ignore_empty=True,
+        extra="ignore",
+        hide_input_in_errors=True,
     )
 
     database_url: str = (

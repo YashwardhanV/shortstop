@@ -2,7 +2,7 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-**Status:** Phases 0 to 5 are built. The agent and its scorer are tested with a scripted model, but **no real model has been scored yet**, so there are no results to show.
+**Status:** Phases 0 to 6 are built, with two things still to prove. **No real model has been scored yet**, so there are no results to show. **No refund has gone through Razorpay's own test mode yet**, only through the fake described below.
 
 ## Run it
 
@@ -105,7 +105,33 @@ uv run shortstop-guard start "checked, all fine"
 uv run shortstop-guard check INVESTIGATION_ID    # what the guard says about a saved run
 ```
 
-Nothing carries out these actions yet. That is Phase 6.
+## Approval and payment
+
+A person approves one exact action, and a separate program sends it.
+
+```bash
+uv run shortstop-review list                  # what is waiting, with its evidence and a code
+uv run shortstop-review approve PROPOSAL CODE
+uv run shortstop-review reject PROPOSAL "reason"
+uv run shortstop-executor                     # clear up unfinished refunds, then send
+```
+
+- **An approval fits one exact action.** The code is a hash of everything about it, so any change needs a new approval. An approval lasts 30 minutes.
+- **Only the executor has the Razorpay key,** in its own `.env.executor` file. It refuses to start with a key that isn't `rzp_test_`.
+- **History can't be rewritten.** Postgres refuses to change or delete proposals, decisions, approvals and audit events.
+- **Only refunds are carried out.** Approved changes to the books are recorded, but Shortstop doesn't edit the books.
+
+### Why a refund is never sent twice
+
+1. "Sending" is saved before the request leaves, so a second click finds it taken.
+2. Every request carries the same idempotency key, so Razorpay gives back the first refund.
+3. If the answer is lost, the refund is looked up by its receipt. It is only sent again if Razorpay still has no trace of it two minutes later, and at most three times.
+
+The tests switch off the second protection and still get one refund, including when the real program is killed after the refund is made.
+
+### The fake Razorpay
+
+`uv run shortstop-fake-razorpay` copies Razorpay's refund calls on your own computer, with no account and no money. Copy `.env.executor.example` to `.env.executor` to use it. In the tests it can also lose replies, fail or crash on demand.
 
 ## Scoring
 
@@ -134,3 +160,4 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 - A dispute deduction is an adjustment row with both `dispute_id` and `payment_id` filled in.
 - The fee is 2% (3% for American Express) plus 18% GST.
+- Refunds accept an `X-Refund-Idempotency` header. This comes from a search summary of [Razorpay's idempotent refunds page](https://razorpay.com/docs/api/refunds/normal-refunds-idempotent), not from a real call.

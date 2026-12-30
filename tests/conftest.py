@@ -3,6 +3,7 @@ from collections.abc import Iterator
 import pytest
 from alembic import command
 from alembic.config import Config
+from shop import Shop
 from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -108,3 +109,9 @@ def empty_tables(engine: Engine) -> None:
 def tools(agent_settings: Settings, test_cases: Dataset) -> Iterator[Toolbox]:
     with open_toolbox(agent_settings) as toolbox:
         yield toolbox
+
+
+@pytest.fixture
+def shop(engine: Engine) -> Iterator[Shop]:
+    yield Shop(engine)
+    empty_tables(engine)

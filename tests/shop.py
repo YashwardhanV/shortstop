@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from shortstop.guard import Decision, Policy, decide, load_policy
 from shortstop.models import MismatchCase, Payment, Proposal, Refund
+from shortstop.progress import add_proposal
 
 NOON = datetime(2026, 12, 15, 6, 30, tzinfo=UTC)  # 12:00 in India.
 RUPEES = 100
@@ -84,7 +85,8 @@ class Shop:
     ) -> UUID:
         proposal_id = uuid4()
         with Session(self.engine) as session, session.begin():
-            session.add(
+            add_proposal(
+                session,
                 Proposal(
                     id=proposal_id,
                     case_id=case_id or payment_id.replace("pay_", "case_"),
@@ -97,7 +99,7 @@ class Shop:
                         payment_id if destination == "the payment" else destination
                     ),
                     evidence_ids=evidence_ids or [],
-                )
+                ),
             )
         return proposal_id
 

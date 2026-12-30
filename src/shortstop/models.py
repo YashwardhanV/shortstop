@@ -33,6 +33,19 @@ CASE_STATUSES = (
 
 KNOWN_CAUSES = tuple(cause for cause in Cause if cause != Cause.UNKNOWN)
 
+PROPOSAL_STATES = (
+    "proposed",
+    "allowed",
+    "held",
+    "blocked",
+    "approved",
+    "rejected",
+    "sending",
+    "done",
+    "failed",
+    "unclear",
+)
+
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
     allowed = ", ".join(f"'{value}'" for value in values)
@@ -286,6 +299,51 @@ class GuardDecision(Base):
     reason: Mapped[str]
     policy_version: Mapped[str]
     decided_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class ProposalState(Base):
+    """Where a proposal has got to. Only `shortstop.progress` changes it."""
+
+    __tablename__ = "proposal_state"
+    __table_args__ = (one_of("state", PROPOSAL_STATES),)
+
+    proposal_id: Mapped[UUID] = mapped_column(
+        ForeignKey("proposal.id"), primary_key=True
+    )
+    state: Mapped[str] = mapped_column(index=True)
+    # How often the refund has been sent, and when it was last sent.
+    attempts: Mapped[int] = mapped_column(default=0)
+    sent_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Razorpay's own ID for the refund.
+    refund_id: Mapped[str | None] = mapped_column(default=None)
+
+
+class Approval(Base):
+    """A person said yes to one exact action. Rows are only ever added."""
+
+    __tablename__ = "approval"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    proposal_id: Mapped[UUID] = mapped_column(ForeignKey("proposal.id"), index=True)
+    approved_by: Mapped[str]
+    # A hash of everything about the action. If it no longer fits, nor does this.
+    fingerprint: Mapped[str]
+    approved_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+
+
+class AuditEvent(Base):
+    """Every step of every proposal. Rows are only ever added."""
+
+    __tablename__ = "audit_event"
+    __table_args__ = (one_of("state", PROPOSAL_STATES),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, init=False)
+    proposal_id: Mapped[UUID] = mapped_column(ForeignKey("proposal.id"), index=True)
+    state: Mapped[str]
+    actor: Mapped[str]
+    detail: Mapped[str]
+    at: Mapped[datetime]
 
 
 class GuardSwitch(Base):
