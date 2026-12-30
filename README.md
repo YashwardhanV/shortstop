@@ -2,6 +2,8 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
+Its sister project, [OppsLab](oppslab/README.md), answers payment disputes and lives in its own folder here.
+
 **Status:** Phases 0 to 6 are built, with two things still to prove. **No real model has been scored yet**, so there are no results to show. **No refund has gone through Razorpay's own test mode yet**, only through the fake described below.
 
 ## Run it
