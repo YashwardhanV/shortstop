@@ -8,7 +8,7 @@ difference from the case and call it explained.
 from collections.abc import Iterable, Sequence
 
 from shortstop.causes import Cause, Part
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.tools import (
     CaseRow,
     LedgerEntryRow,
@@ -79,8 +79,8 @@ def prove(
     explained = sum(part.amount_paise for part in parts)
     if explained != case.difference_paise:
         raise NotProvedError(
-            f"the records explain ₹{paise_to_rupees(explained)} "
-            f"of the ₹{paise_to_rupees(case.difference_paise)} difference"
+            f"the records explain {in_rupees(explained)} "
+            f"of the {in_rupees(case.difference_paise)} difference"
         )
     return parts
 

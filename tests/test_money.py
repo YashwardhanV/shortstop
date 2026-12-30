@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from shortstop.money import paise_to_rupees, rupees_to_paise
+from shortstop.money import in_rupees, paise_to_rupees, rupees_to_paise
 
 
 @pytest.mark.parametrize(
@@ -32,3 +32,19 @@ def test_refuses_a_float() -> None:
 )
 def test_writes_paise_as_rupees(paise: int, rupees: str) -> None:
     assert paise_to_rupees(paise) == rupees
+
+
+@pytest.mark.parametrize(
+    ("paise", "shown"),
+    [
+        (5, "₹0.05"),
+        (99_900, "₹999.00"),
+        (100_000, "₹1,000.00"),
+        (12_345_678, "₹1,23,456.78"),
+        (85_880_693, "₹8,58,806.93"),
+        (1_234_567_800, "₹1,23,45,678.00"),
+        (-32_360, "-₹323.60"),
+    ],
+)
+def test_groups_rupees_the_indian_way(paise: int, shown: str) -> None:
+    assert in_rupees(paise) == shown

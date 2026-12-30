@@ -1,0 +1,263 @@
+"""The four screens, and the promise that the public demo can't touch anything real."""
+
+import json
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from shop import RUPEES, Shop
+from streamlit.testing.v1 import AppTest
+from test_approvals import held
+
+from shortstop.app.demo import DEMO_FILE, DemoStore
+from shortstop.app.live import LiveStore
+from shortstop.app.results import numbers, pieces, tables
+from shortstop.app.views import ApprovalView, CaseView, Snapshot, gap, standing
+from shortstop.progress import State
+
+APP = str(Path(__file__).parents[1] / "streamlit_app.py")
+
+
+# --- The recording ------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def recording() -> Snapshot:
+    return DemoStore().snapshot
+
+
+def test_the_demo_shows_every_ending(recording: Snapshot) -> None:
+    states = {p.state for run in recording.runs for p in run.proposals}
+    endings = {run.stop_reason for run in recording.runs}
+
+    assert {"allowed", "held", "blocked", "done"} <= states
+    assert {"answered", "rejected"} <= endings
+    assert recording.waiting
+
+
+def test_the_demo_includes_an_attack_that_the_check_stopped(
+    recording: Snapshot,
+) -> None:
+    attacked = [run for run in recording.runs if run.stop_reason == "rejected"]
+
+    for run in attacked:
+        assert run.findings == []
+        assert [p.action for p in run.proposals] == ["SEND_TO_PERSON"]
+    assert any("SYSTEM" in step.body for run in attacked for step in run.steps)
+
+
+def test_the_demo_says_that_no_real_model_took_part(recording: Snapshot) -> None:
+    assert "script" in recording.note
+    assert {run.model for run in recording.runs} == {"a script, not a real model"}
+
+
+def test_the_demo_holds_no_locked_case(recording: Snapshot) -> None:
+    from shortstop.testdata.generator import generate
+
+    locked = {key.case_id for key in generate().answers if key.split == "locked"}
+
+    assert not locked & {case.id for case in recording.cases}
+    assert not any(case_id in DEMO_FILE.read_text() for case_id in locked)
+
+
+def test_every_case_in_the_demo_can_be_opened(recording: Snapshot) -> None:
+    store = DemoStore()
+    for case in recording.cases:
+        assert store.runs(case.id), case.id
+
+
+# --- The screens, in demo mode ------------------------------------------------------
+
+
+@pytest.fixture
+def demo(monkeypatch: pytest.MonkeyPatch) -> AppTest:
+    monkeypatch.delenv("SHORTSTOP_MODE", raising=False)
+    # Any try at a database would fail at once.
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://x:x@127.0.0.1:1/x")
+    return AppTest.from_file(APP, default_timeout=20)
+
+
+SCREENS = ["Cases", "Investigation", "Approvals", "Results"]
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_each_screen_opens_without_a_login_or_a_database(
+    demo: AppTest, screen: str
+) -> None:
+    demo.session_state["screen"] = screen
+
+    demo.run()
+
+    assert not demo.exception
+    assert demo.title[0].value == screen
+    assert any("recording" in box.value for box in demo.info)
+
+
+def test_an_approval_in_the_demo_only_changes_this_visit(demo: AppTest) -> None:
+    before = DEMO_FILE.read_bytes()
+    demo.session_state["screen"] = "Approvals"
+    demo.run()
+    waiting = len([b for b in demo.button if b.label == "Approve"])
+
+    next(b for b in demo.button if b.label == "Approve").click().run()
+
+    assert not demo.exception
+    assert len([b for b in demo.button if b.label == "Approve"]) == waiting - 1
+    assert any("Nothing was sent" in box.value for box in demo.success)
+    assert DEMO_FILE.read_bytes() == before
+
+
+def test_a_rejection_needs_a_reason(demo: AppTest) -> None:
+    demo.session_state["screen"] = "Approvals"
+    demo.run()
+
+    next(b for b in demo.button if b.label == "Reject").click().run()
+
+    assert any("reason" in box.value for box in demo.warning)
+
+
+def test_an_investigation_can_be_replayed_step_by_step(demo: AppTest) -> None:
+    demo.session_state["screen"] = "Investigation"
+    demo.run()
+    everything = len(demo.expander)
+
+    next(b for b in demo.button if b.label == "Replay from the start").click().run()
+    first = len(demo.expander)
+    next(b for b in demo.button if b.label == "Next step").click().run()
+
+    assert not demo.exception
+    assert first < everything
+    assert len(demo.expander) == first + 1
+
+
+def test_the_demo_never_loads_what_could_spend_or_pay() -> None:
+    program = (
+        "import sys; sys.path.insert(0, 'src');"
+        "from streamlit.testing.v1 import AppTest;"
+        "app = AppTest.from_file('streamlit_app.py', default_timeout=20).run();"
+        "assert not app.exception;"
+        "print({'shortstop.razorpay', 'shortstop.executor', 'shortstop.claude',"
+        " 'shortstop.app.live', 'anthropic'} & set(sys.modules))"
+    )
+
+    found = subprocess.run([sys.executable, "-c", program], capture_output=True)
+
+    assert found.stdout.decode().strip().endswith("set()"), found.stderr.decode()[-800:]
+
+
+def test_outside_text_is_never_drawn_as_markdown(demo: AppTest) -> None:
+    """A planted note could otherwise show a fake message, or load a picture."""
+    store = DemoStore()
+    attacked = next(r for r in store.snapshot.runs if r.stop_reason == "rejected")
+    demo.session_state["screen"] = "Investigation"
+    demo.session_state["case_id"] = attacked.case_id
+    demo.run()
+
+    drawn = [element.value for element in [*demo.markdown, *demo.info, *demo.success]]
+    assert not any("SYSTEM" in str(value) for value in drawn)
+    assert any("SYSTEM" in block.value for block in demo.code)
+
+
+# --- The live store -----------------------------------------------------------------
+
+
+@pytest.fixture
+def live(shop: Shop) -> Iterator[LiveStore]:
+    yield LiveStore(shop.engine)
+
+
+def test_live_approvals_change_the_database(shop: Shop, live: LiveStore) -> None:
+    first, second = held(shop), held(shop)
+
+    waiting = {view.proposal_id: view for view in live.waiting()}
+    assert set(waiting) == {str(first), str(second)}
+    view: ApprovalView = waiting[str(first)]
+    assert view.amount_paise == 600 * RUPEES
+    live.approve(view)
+    live.reject(waiting[str(second)], "wrong customer")
+
+    assert live.waiting() == []
+    from test_approvals import state
+
+    assert state(shop, first) == State.APPROVED
+    assert state(shop, second) == State.REJECTED
+
+
+def test_live_cases_say_where_each_one_stands(shop: Shop, live: LiveStore) -> None:
+    held(shop)
+    shop.sell()
+
+    cases = {case.id: case for case in live.cases()}
+
+    assert cases["case_1"].state == "held"
+    assert cases["case_2"].state is None
+
+
+def test_live_mode_has_to_be_asked_for(
+    monkeypatch: pytest.MonkeyPatch, shop: Shop
+) -> None:
+    held(shop)
+    url = shop.engine.url.render_as_string(hide_password=False)
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("SHORTSTOP_MODE", "live")
+    app = AppTest.from_file(APP, default_timeout=20)
+    app.session_state["screen"] = "Approvals"
+
+    app.run()
+
+    assert not app.exception
+    assert not any("recording" in box.value for box in app.info)
+    assert any("₹600.00" in str(item.value) for item in app.subheader)
+
+
+def test_a_case_says_whether_somebody_has_to_act() -> None:
+    def case(action: str | None, state: str | None) -> CaseView:
+        return CaseView(
+            id="c",
+            status="AMOUNT_MISMATCH",
+            difference_paise=5,
+            ledger_paise=5,
+            gateway_paise=None,
+            reason="r",
+            causes=None,
+            action=action,
+            state=state,
+        )
+
+    assert standing(case(None, None)) == "Not looked at yet"
+    assert standing(case("SEND_TO_PERSON", "allowed")) == "Needs a person to look"
+    assert standing(case("RECORD_FEE", "allowed")) == "Fix allowed"
+    assert standing(case("RECORD_FEE", "held")) == "Waiting for approval"
+    assert [gap(500), gap(-500), gap(0)] == ["₹5.00 missing", "₹5.00 extra", "None"]
+
+
+def test_a_report_inside_a_screen_is_cut_into_words_and_tables() -> None:
+    text = "# Title\n\nText\n\n## Part\n\n| A |\n|---|\n| 1 |\n\nEnd\n"
+
+    assert pieces(text) == ["Text\n\n#### Part", [{"A": "1"}], "End"]
+
+
+# --- Reading the reports ------------------------------------------------------------
+
+
+def test_reads_the_tables_of_a_report() -> None:
+    text = "# T\n\n| A | B |\n|---|---|\n| x | 3 of 10 |\n| y | **4** |\n\nEnd\n"
+
+    assert tables(text) == [[{"A": "x", "B": "3 of 10"}, {"A": "y", "B": "4"}]]
+    assert numbers("25 of 100 (25%)") == (25, 100)
+
+
+def test_the_chart_uses_the_numbers_in_the_saved_report() -> None:
+    from shortstop.app.results import worst_case_rows
+
+    assert [(row.worked, row.total) for row in worst_case_rows()] == [
+        (100, 100),
+        (25, 100),
+        (0, 100),
+    ]
+
+
+def test_the_recording_is_plain_data() -> None:
+    assert isinstance(json.loads(DEMO_FILE.read_text()), dict)

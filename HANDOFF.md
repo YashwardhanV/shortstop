@@ -4,17 +4,17 @@ Where things stand on 2026-12-30.
 
 ## In one minute
 
-Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. **Phases 0 to 7 of 11 are built.** Two claims are not proved yet:
+Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. **Phases 0 to 8 of 11 are built.** Two claims are not proved yet:
 
 1. No real model has been run, so there are no scores.
 2. No refund has gone through Razorpay's own test mode, only through our fake.
 
-The next step is the user's: add `ANTHROPIC_API_KEY`, then run the **Score** workflow. After that comes Phase 8.
+The next step is the user's: add `ANTHROPIC_API_KEY`, then run the **Score** workflow. Meanwhile Claude carries on with Phase 9, OppsLab.
 
 ## Branches
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: Phases 0 to 6. Phase 7 goes there when the user says so.
+- `main`: Phases 0 to 6. Phases 7 and 8 go there when the user says so.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
 ## How a case flows
@@ -30,11 +30,11 @@ BalanceTrail mismatch
   -> executor.py         sends refunds; the only code with the Razorpay key
 ```
 
-`progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests.
+`pipeline.py` runs a case from the rules to the guard. `progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests. `app/` has the screens: `live.py` reads Postgres, `demo.py` plays `demo.json`, and `record.py` makes that file.
 
 ## Commands
 
-`make check` runs everything CI runs, in about a minute. `make data`, `make baseline` and `make attack` need no key. `make investigate` and `make score` need `ANTHROPIC_API_KEY`. The README lists the rest.
+`make check` runs everything CI runs, in about a minute and a half. `make demo` opens the screens on the recording, and `make start` on the real database. `make data`, `make baseline`, `make attack` and `make recording` need no key. `make investigate` and `make score` need `ANTHROPIC_API_KEY`. The README lists the rest.
 
 In a cloud session Docker may not be running. Start it with `dockerd &` and run `make db`.
 
@@ -55,6 +55,8 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - `proposal`, `guard_decision`, `approval` and `audit_event` refuse UPDATE and DELETE. Tests clear them with TRUNCATE.
 - Two tests compare saved reports with a fresh run. After a change that affects them, run `make baseline` or `make attack` and commit the new report.
 - Changing the generator changes the locked cases. A test fails if that happens by accident.
+- After a change to the guard, the proposals or the screens' data, run `make recording`.
+- In the screens, show outside text only with `st.code`. As Markdown it could fake a message or load a picture.
 - Settings are called `AGENT_...`, because Claude Code sets some `CLAUDE_...` names itself.
 
 ## Known weaknesses

@@ -1,4 +1,4 @@
-.PHONY: check db lint types test migrate data baseline investigate score attack
+.PHONY: check db lint types test migrate data baseline investigate score attack demo start recording
 
 # Everything CI runs, in one command. Needs Docker and uv.
 check: db lint types test
@@ -38,3 +38,17 @@ score: migrate
 # Try 100 attacks and 100 normal requests on fake money. No model and no key needed.
 attack: db
 	uv run shortstop-attack
+
+# Open the screens on a recording. Needs nothing but uv: no Docker, key or login.
+demo:
+	uv run streamlit run streamlit_app.py
+
+# Open the same screens on this computer's own database, with real approvals.
+start: migrate
+	-uv run shortstop-testdata
+	uv run shortstop-run
+	SHORTSTOP_MODE=live uv run streamlit run streamlit_app.py --server.address localhost
+
+# Make the demo's recording again.
+recording: db
+	uv run shortstop-record

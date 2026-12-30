@@ -24,7 +24,7 @@ from shortstop.models import (
     ProposalState,
     Refund,
 )
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.progress import State, WrongStateError, lock_state, log, move
 from shortstop.razorpay import (
     ExecutorSettings,
@@ -234,7 +234,7 @@ def run_once(
             result: str = send(engine, razorpay, proposal_id, at)
         except NotReady as error:
             result = f"not sent, {error}"
-        tell(f"₹{paise_to_rupees(amount)} for {payment_id}: {result}")
+        tell(f"{in_rupees(amount)} for {payment_id}: {result}")
 
 
 def main() -> None:

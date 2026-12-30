@@ -27,7 +27,7 @@ from shortstop.models import (
     InvestigationRecord,
     InvestigationStep,
 )
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.rules import explain
 from shortstop.tools import RESULT_TYPES, Toolbox, open_toolbox
 
@@ -174,7 +174,7 @@ def describe(run: Investigation, expected: set[Cause] | None) -> str:
         verdict = "missed"
     lines = [f"{verdict}: {run.case_id} -> {', '.join(sorted(run.causes))}"]
     lines += [
-        f"    {part.cause} ₹{paise_to_rupees(part.amount_paise)} "
+        f"    {part.cause} {in_rupees(part.amount_paise)} "
         f"from {', '.join(part.evidence_ids)}"
         for part in run.findings
     ]

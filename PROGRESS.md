@@ -4,6 +4,13 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-30
 
+### Phase 8. Release: screens and README built, demo not online yet
+- Four Streamlit screens: cases, investigation, approvals and results. `make demo` opens them from a fresh clone with nothing but uv.
+- The demo plays a recording and is the default. It has no database, model or payment code. A script played the model's part, and every screen says so.
+- `shortstop-run` takes a case through the rules, the agent and the guard. Before this, only the agent's answers reached the guard.
+- Fixed: the guard held “wait and check again” for approval when the amount was large, although it changes nothing.
+- The README has the problem, a diagram, the attack results and the known weaknesses.
+
 ### Project files for Claude
 Added `CLAUDE.md`, `TODO.md`, `HANDOFF.md` and this file, which Claude keeps up to date.
 

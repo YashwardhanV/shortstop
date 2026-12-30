@@ -287,5 +287,8 @@ def names(causes: frozenset[Cause]) -> str:
 
 
 def one_line(text: str) -> str:
-    """Some of this text began with the model, so it must not break the table."""
-    return " ".join(text.replace("|", "/").split())
+    """Some of this text began with the model.
+
+    It must not break the table, or add a link or a picture to the page.
+    """
+    return " ".join(text.translate(str.maketrans("|[]<>`", "/()‹›'")).split())

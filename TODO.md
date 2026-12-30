@@ -4,6 +4,7 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
+- [ ] Say when Phases 7 and 8 may go on `main`.
 - [ ] Add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
@@ -30,13 +31,12 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Offer the seven read-only tools as an MCP server.
 - [ ] Record runs in Langfuse.
 
-## Phase 8. Release
+## Phase 8. Release, still open
 
-- [ ] Four Streamlit screens: cases, one investigation, approvals and results.
-- [ ] A public demo that replays saved runs, so visitors can't spend credit or reach Razorpay.
-- [ ] README: the diagram, both results tables and known failures.
-- [ ] A two-minute video, from mismatch to approved refund.
-- [ ] Tag `v1.0`.
+- [ ] **User:** put the demo online. On share.streamlit.io choose this repository, `main` and `streamlit_app.py`, then set the app to public. It plays the recording, so it needs no secrets.
+- [ ] **User:** record the two-minute video. The script is in `docs/video-script.md`.
+- [ ] When real runs exist, replace the scripted recording with them.
+- [ ] Tag `v1.0` after the locked cases have been scored.
 
 ## Phases 9 to 11. OppsLab
 

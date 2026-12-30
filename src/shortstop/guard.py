@@ -29,7 +29,7 @@ from shortstop.models import (
     ProposalState,
     Refund,
 )
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.progress import State, move
 
 log = logging.getLogger(__name__)
@@ -243,8 +243,8 @@ class Check:
         if amount > left:
             raise block(
                 Rule.WITHIN_PAYMENT,
-                f"₹{paise_to_rupees(amount)} is more than the "
-                f"₹{paise_to_rupees(left)} of this payment not yet refunded",
+                f"{in_rupees(amount)} is more than the "
+                f"{in_rupees(left)} of this payment not yet refunded",
             )
 
     def original_payment(self, payment: Payment) -> None:
@@ -294,7 +294,7 @@ class Check:
             raise block(
                 Rule.TOTALS,
                 f"Today's refunds would pass "
-                f"₹{paise_to_rupees(self.policy.daily_limit_paise)}",
+                f"{in_rupees(self.policy.daily_limit_paise)}",
             )
         since = self.at - timedelta(days=self.policy.customer_days)
         customer = self.sum_of(
@@ -307,12 +307,14 @@ class Check:
             raise block(
                 Rule.TOTALS,
                 f"This customer's refunds in {self.policy.customer_days} days would "
-                f"pass ₹{paise_to_rupees(self.policy.customer_limit_paise)}",
+                f"pass {in_rupees(self.policy.customer_limit_paise)}",
             )
 
     def amount(self, action: Action) -> None:
         amount = self.proposal.amount_paise
-        shown = f"₹{paise_to_rupees(amount)}"
+        if action in CHANGES_NOTHING:
+            raise Stopped(Outcome.ALLOW, Rule.AMOUNT, "This changes nothing")
+        shown = f"{in_rupees(amount)}"
         if amount <= self.policy.allow_up_to_paise:
             raise Stopped(Outcome.ALLOW, Rule.AMOUNT, f"{shown} needs no approval")
         # A change to the books moves no money, so a person can approve any size.

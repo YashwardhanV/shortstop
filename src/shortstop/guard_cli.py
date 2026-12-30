@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from shortstop.config import Settings
 from shortstop.guard import decide, set_switch
 from shortstop.models import GuardSwitch, Proposal
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.proposals import propose
 
 
@@ -47,7 +47,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
                     proposal = session.get_one(Proposal, proposal_id)
                     print(
                         f"{decision.outcome}: {proposal.action} "
-                        f"₹{paise_to_rupees(proposal.amount_paise)} "
+                        f"{in_rupees(proposal.amount_paise)} "
                         f"[{decision.rule}] {decision.reason}"
                     )
             return

@@ -18,7 +18,7 @@ from shortstop.models import (
     Proposal,
     SettlementLine,
 )
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.progress import State, WrongStateError, lock_state, move
 
 LASTS = timedelta(minutes=30)
@@ -124,11 +124,11 @@ def review(session: Session, proposal_id: UUID) -> str:
     lines = [
         f"Proposal {proposal.id}",
         f"  Action:   {plain(proposal.action)}",
-        f"  Amount:   ₹{paise_to_rupees(proposal.amount_paise)}",
+        f"  Amount:   {in_rupees(proposal.amount_paise)}",
         f"  Payment:  {plain(proposal.payment_id)}",
         f"  Goes to:  {plain(proposal.destination or 'no money moves')}",
         f"  Case:     {case.id}, {case.status}, "
-        f"difference ₹{paise_to_rupees(case.difference_paise)}",
+        f"difference {in_rupees(case.difference_paise)}",
         f"  Reason:   {plain(case.reason)}",
         f"  Guard:    {plain(decision.reason) if decision else 'not checked yet'}",
         "  Evidence:",
@@ -146,18 +146,18 @@ def evidence(session: Session, record_id: str) -> str:
     if line is not None:
         return (
             f"{line.id}: settlement {plain(line.type)}, "
-            f"₹{paise_to_rupees(line.credit)} in, ₹{paise_to_rupees(line.debit)} out"
+            f"{in_rupees(line.credit)} in, {in_rupees(line.debit)} out"
         )
     entry = session.get(LedgerEntry, record_id)
     if entry is not None:
         return (
             f"{entry.id}: books, {plain(entry.entry_type)} "
-            f"₹{paise_to_rupees(entry.amount_paise)} for {plain(entry.reference)}"
+            f"{in_rupees(entry.amount_paise)} for {plain(entry.reference)}"
         )
     payment = session.get(Payment, record_id)
     if payment is not None:
         return (
-            f"{payment.id}: payment of ₹{paise_to_rupees(payment.amount_paise)} "
+            f"{payment.id}: payment of {in_rupees(payment.amount_paise)} "
             f"for {plain(payment.order_id)}, {payment.created_at:%d %b %Y %H:%M}"
         )
     return f"{plain(record_id)}: NOT FOUND"

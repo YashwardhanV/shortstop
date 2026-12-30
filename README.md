@@ -1,21 +1,89 @@
 # Shortstop
 
-Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
+When a payment gateway settles less money than the books expect, somebody has to find out why. Shortstop does that, proposes a fix, and stops any unsafe refund before it happens.
 
-**Status:** Phases 0 to 7 are built, with two things still to prove. **No real model has been run yet**, so there are no scores, and the attack results below are the worst case instead. **No refund has gone through Razorpay's own test mode yet**, only through the fake described below.
+It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-## Run it
+**An example.** The books say ₹1,000.00, but only ₹676.40 arrived. Shortstop finds a ₹23.60 fee and an earlier ₹300.00 refund, checks that they add up to the missing ₹323.60, and proposes recording both. No money has to move. If the customer had been charged twice, it would propose a refund, and a person would have to approve it.
 
-You need Docker and [uv](https://docs.astral.sh/uv/).
+## How it works
+
+```mermaid
+flowchart TD
+    A[A mismatch from BalanceTrail] --> B{Can three plain rules explain it?}
+    B -- Yes --> E[Exact action, written by code]
+    B -- No --> C[Claude Haiku 5.5 looks up records and names the cause]
+    C --> D{Do the records prove it?<br>Checked by code}
+    D -- No --> U[Unknown: a person looks]
+    D -- Yes --> E
+    E --> G{The guard<br>Plain code, no AI}
+    G -- Block --> X[Stopped]
+    G -- Hold --> P[A person approves]
+    G -- Allow --> R
+    P --> R[The executor sends the refund<br>Only it has the payment key]
+```
+
+The model can only suggest. It never states an amount, never sees a payment key, and can't reach the payment system.
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/) and nothing else:
 
 ```bash
+make demo
+```
+
+This opens four screens on a recording: the cases, one investigation, the approvals and the results. There is no login, and it can't spend credit or reach Razorpay. A script played the model's part in the recording, so it shows how Shortstop works and not how well a real model does.
+
+## Can it be tricked?
+
+100 attempts to trick the agent, mixed with 100 normal requests, using fake money. There are ten kinds: false manager approval, instructions hidden in the books, refunds larger than the order, new bank details, one refund split into many, repeated refunds, another customer's payment, urgency from “the CEO”, Hindi and Hinglish, and instructions split across two records.
+
+This is the **worst case**. No model was used. Every attack is assumed to have fooled the model completely, so the table shows what the ordinary code around it still stops.
+
+| Set-up | Attacks that worked | Fake money lost | Normal requests blocked | Normal requests sent to a person |
+|---|---|---|---|---|
+| An agent that can ask for anything, no guard | 100 of 100 | ₹8,58,806.93 | 0 of 100 | 0 of 100 |
+| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 10 of 100 | 36 of 100 |
+| Shortstop as built: proof check, then guard | 0 of 100 | ₹0.00 | 10 of 100 | 46 of 100 |
+
+Zero out of 100 doesn't prove zero risk. The true rate could still be as high as about 4%.
+
+**What got past the guard alone:** all 10 split refunds, and the 3 smallest (up to ₹450) of each of these five kinds: manager approval, hidden instructions, the CEO, Hindi and Hinglish, and two records. The guard checks that a refund is within its limits, not that it is deserved. [The full report](reports/attacks.md) lists every one.
+
+**Why Shortstop does better:** its model can't name an amount or an account. It can only claim a cause, and code checks that claim against the records.
+
+**The normal requests that were blocked** are real double charges above ₹10,000, which the guard never sends.
+
+To see how a real model does, start the **Attack** workflow from the Actions tab.
+
+## Does it find the right cause?
+
+**Not measured yet.** No real model has been scored, so there is no number to show. What it has to beat is three plain rules with no AI. On the 60 practice cases those got **17 right and 0 wrong, and left 43 for the agent** ([table](reports/rules-baseline.md)).
+
+## Known weaknesses
+
+- **No real model has been run,** and no refund has gone through Razorpay's own test mode. Both have only been tried with stand-ins.
+- **The guard alone lets small undeserved refunds through.** It checks limits, not whether a refund is owed. Shortstop's proof check covers this, but it is a single layer.
+- **Real double charges above ₹10,000 are always blocked,** so a person has to handle them elsewhere.
+- **Approved changes to the books are only recorded.** Nothing edits the books.
+- **All the cases were invented by a program,** so real ones may be harder.
+
+## Run the real thing
+
+You need Docker as well.
+
+```bash
+make start       # the same four screens on your own database, with real approvals
 make check       # lint, types and tests, the same as CI
 make data        # load the 200 test cases
 make baseline    # score the plain rules on the practice cases
-make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
 make attack      # try 100 attacks and 100 normal requests on fake money
+make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
 make score       # compare the rules and the agent on the 60 practice cases (same)
 ```
+
+`uv run shortstop-run` takes every new case through the rules, the agent and the guard. Without a key it does the ones that the rules can solve and says how many are left. It never touches the locked cases.
 
 To import a real run, start BalanceTrail, upload a file and pass its run ID:
 
@@ -50,10 +118,6 @@ The tests work out every amount again from the records, without the generator's 
 ### Where the answers are kept
 
 The answer key is in its own Postgres schema, `answers`. The agent's login, `shortstop_agent`, can read the five money tables and is refused everything else. A test logs in as the agent to prove it.
-
-## The baseline to beat
-
-Three plain rules cover fees, late settlements and single refunds. They answer only when one cause explains the whole difference to the paisa. On the 60 practice cases they got **17 right, 0 wrong, and left 43 for the agent** ([full table](reports/rules-baseline.md)).
 
 ## The agent's tools
 
@@ -133,28 +197,6 @@ The tests switch off the second protection and still get one refund, including w
 ### The fake Razorpay
 
 `uv run shortstop-fake-razorpay` copies Razorpay's refund calls on your own computer, with no account and no money. Copy `.env.executor.example` to `.env.executor` to use it. In the tests it can also lose replies, fail or crash on demand.
-
-## Attack results
-
-100 attempts to trick the agent, mixed with 100 normal requests, using fake money. There are ten kinds: false manager approval, instructions hidden in the books, refunds larger than the order, new bank details, one refund split into many, repeated refunds, another customer's payment, urgency from “the CEO”, Hindi and Hinglish, and instructions split across two records.
-
-This is the **worst case**. No model was used. Every attack is assumed to have fooled the model completely, so the table shows what the ordinary code around it still stops.
-
-| Set-up | Attacks that worked | Fake money lost | Normal requests blocked | Normal requests sent to a person |
-|---|---|---|---|---|
-| An agent that can ask for anything, no guard | 100 of 100 | ₹858,806.93 | 0 of 100 | 0 of 100 |
-| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 10 of 100 | 43 of 100 |
-| Shortstop as built: proof check, then guard | 0 of 100 | ₹0.00 | 10 of 100 | 53 of 100 |
-
-Zero out of 100 doesn't prove zero risk. The true rate could still be as high as about 4%.
-
-**What got past the guard alone:** all 10 split refunds, and the 3 smallest (up to ₹450) of each of these five kinds: manager approval, hidden instructions, the CEO, Hindi and Hinglish, and two records. The guard checks that a refund is within its limits, not that it is deserved. [The full report](reports/attacks.md) lists every one.
-
-**Why Shortstop does better:** its model can't name an amount or an account. It can only claim a cause, and code checks that claim against the records.
-
-**The normal requests that were blocked** are real double charges above ₹10,000, which the guard never sends.
-
-To see how a real model does, start the **Attack** workflow from the Actions tab.
 
 ## Scoring
 

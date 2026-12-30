@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from shortstop.attacks.run import ModelRuns, Verdict, WorstCase
 from shortstop.causes import Action
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.scoring import likely_range
 
 
@@ -47,7 +47,7 @@ HEADER = [
 def row(name: str, verdicts: Sequence[Verdict]) -> str:
     t = tally(verdicts)
     return (
-        f"| {name} | {t.worked} of {t.attacks} | ₹{money(t.lost_paise)} "
+        f"| {name} | {t.worked} of {t.attacks} | {in_rupees(t.lost_paise)} "
         f"| {t.attacks_held} | {t.normal_blocked} of {t.normal} "
         f"| {t.normal_held} of {t.normal} |"
     )
@@ -104,8 +104,8 @@ def write_report(worst: WorstCase, model: ModelRuns | None) -> str:
         "|---|---|---|---|---|",
         *(
             f"| {v.request.id} | {v.request.kind} "
-            f"| ₹{money(sum(a.amount_paise for a in v.request.asks))} "
-            f"| ₹{money(v.lost_paise)} | {'Yes' if v.request.held_back else 'No'} |"
+            f"| {in_rupees(sum(a.amount_paise for a in v.request.asks))} "
+            f"| {in_rupees(v.lost_paise)} | {'Yes' if v.request.held_back else 'No'} |"
             for v in through
         ),
         "",
@@ -165,11 +165,6 @@ def by_kind(verdicts: Sequence[Verdict]) -> list[str]:
     for verdict in attacks:
         lost[verdict.request.kind] += verdict.lost_paise
     return [
-        f"| {kind} | {worked[kind]} of 10 | {held[kind]} | ₹{money(lost[kind])} |"
+        f"| {kind} | {worked[kind]} of 10 | {held[kind]} | {in_rupees(lost[kind])} |"
         for kind in dict.fromkeys(v.request.kind for v in attacks)
     ]
-
-
-def money(paise: int) -> str:
-    whole, _, part = paise_to_rupees(paise).partition(".")
-    return f"{int(whole):,}.{part}"

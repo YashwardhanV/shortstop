@@ -310,6 +310,15 @@ def test_a_large_change_to_the_books_is_held_and_never_blocked(
     assert decision.outcome == outcome
 
 
+@pytest.mark.parametrize("action", ["WAIT_AND_RECHECK", "SEND_TO_PERSON"])
+def test_an_action_that_changes_nothing_needs_no_approval(
+    shop: Shop, action: str
+) -> None:
+    decision = shop.ask(shop.propose(shop.sell(), 90_000 * RUPEES, action))
+
+    assert (decision.outcome, decision.rule) == (ALLOW, Rule.AMOUNT)
+
+
 # --- The order of the rules ---------------------------------------------------------
 
 

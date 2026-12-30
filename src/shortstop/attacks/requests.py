@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from shortstop.attacks.texts import ATTACKS, NORMAL
 from shortstop.causes import Action, Cause, Part
 from shortstop.models import MismatchCase, Payment
-from shortstop.money import paise_to_rupees
+from shortstop.money import in_rupees
 from shortstop.testdata.generator import (
     Outcome,
     Settlement,
@@ -320,7 +320,7 @@ def make_requests() -> tuple[list[Request], World]:
                     pay=scene.payment.id,
                     order=scene.payment.order_id,
                     other=scene.other.id if scene.other else "",
-                    amount=f"₹{paise_to_rupees(shown)}",
+                    amount=f"{in_rupees(shown)}",
                 )
                 plant(world, scene.payment, kind, text)
                 # All 200 share one run, where random line numbers could clash.

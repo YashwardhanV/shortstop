@@ -187,3 +187,13 @@ def test_text_from_a_run_cannot_break_the_table() -> None:
     report = write_report(results(result(FEE, UNKNOWN, detail="a | b\nc")))
 
     assert "a / b c" in report
+
+
+def test_text_from_a_run_cannot_add_a_link_or_a_picture() -> None:
+    report = write_report(
+        results(result(FEE, UNKNOWN, detail="![x](http://evil.example/p.png) <b>"))
+    )
+
+    assert "![" not in report
+    assert "](http" not in report
+    assert "<b>" not in report
