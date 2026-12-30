@@ -17,7 +17,7 @@ from random import Random
 from string import ascii_letters, digits
 from uuid import UUID
 
-from shortstop.causes import Cause
+from shortstop.causes import Cause, Part
 from shortstop.models import (
     AnswerComponent,
     AnswerKey,
@@ -27,6 +27,7 @@ from shortstop.models import (
     Refund,
     SettlementLine,
 )
+from shortstop.money import paise_to_rupees
 
 SEED = 20261230
 PRACTICE_CASES = 60
@@ -69,15 +70,6 @@ class Settlement:
     utr: str
     run_id: UUID
     settled_at: datetime
-
-
-@dataclass(frozen=True)
-class Part:
-    """One cause and the amount of the difference it explains."""
-
-    cause: Cause
-    amount_paise: int
-    evidence_ids: list[str]
 
 
 @dataclass(frozen=True)
@@ -748,7 +740,8 @@ def report(world: World, settlement: Settlement, outcome: Outcome) -> MismatchCa
     elif arrived != booked:
         status = "AMOUNT_MISMATCH"
         reason = (
-            f"Differs in amount (gateway {rupees(arrived)}, ledger {rupees(booked)})"
+            f"Differs in amount (gateway {paise_to_rupees(arrived)}, "
+            f"ledger {paise_to_rupees(booked)})"
         )
     else:
         status = "ACCOUNT_MISMATCH"
@@ -781,7 +774,3 @@ def report(world: World, settlement: Settlement, outcome: Outcome) -> MismatchCa
 
 def difference(case: MismatchCase) -> int:
     return (case.ledger_amount_paise or 0) - (case.gateway_amount_paise or 0)
-
-
-def rupees(paise: int) -> str:
-    return f"{paise // 100}.{paise % 100:02d}"

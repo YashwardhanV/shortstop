@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from enum import StrEnum
 
 
@@ -37,3 +38,12 @@ RIGHT_ACTION = {
     Cause.LEDGER_ERROR: Action.CORRECT_LEDGER,
     Cause.UNKNOWN: Action.SEND_TO_PERSON,
 }
+
+
+@dataclass(frozen=True)
+class Part:
+    """One cause, the amount of the difference it explains, and the proof."""
+
+    cause: Cause
+    amount_paise: int
+    evidence_ids: list[str]

@@ -2,15 +2,16 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-**Status:** Phases 0 and 1 are done: the project setup and the test data. There is no agent yet.
+**Status:** Phases 0 to 2 are done: the setup, the test data, a rules baseline and the agent's tools. There is no agent yet.
 
 ## Run it
 
 You need Docker and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make check   # lint, types and tests, the same as CI
-make data    # load the 200 test cases
+make check      # lint, types and tests, the same as CI
+make data       # load the 200 test cases
+make baseline   # score the plain rules on the practice cases
 ```
 
 To import a real run, start BalanceTrail, upload a file and pass its run ID:
@@ -46,6 +47,24 @@ The tests work out every amount again from the records, without the generator's 
 ### Where the answers are kept
 
 The answer key is in its own Postgres schema, `answers`. The agent's login, `shortstop_agent`, can read the five money tables and is refused everything else. A test logs in as the agent to prove it.
+
+## The baseline to beat
+
+Three plain rules cover fees, late settlements and single refunds. They answer only when one cause explains the whole difference to the paisa. On the 60 practice cases they got **17 right, 0 wrong, and left 43 for the agent** ([full table](reports/rules-baseline.md)).
+
+## The agent's tools
+
+| Tool | What it returns |
+|---|---|
+| `get_case` | The mismatch to explain |
+| `get_payment` | One payment, or every payment for an order |
+| `list_refunds` | The refunds of a payment |
+| `get_settlement_lines` | The gateway's report rows for a payment or a settlement |
+| `find_ledger_entries` | What the books say about a reference |
+| `find_similar_references` | References in the books that could be a typo of this one |
+| `calculate` | A sum in whole paise |
+
+Each lookup returns at most 20 rows and says when there are more. The tools connect with the agent's read-only login, and refuse to start with a login that could read the answer key.
 
 ## Things worth knowing
 

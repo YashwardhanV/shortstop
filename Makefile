@@ -1,4 +1,4 @@
-.PHONY: check db lint types test migrate data
+.PHONY: check db lint types test migrate data baseline
 
 # Everything CI runs, in one command. Needs Docker and uv.
 check: db lint types test
@@ -22,3 +22,7 @@ migrate: db
 # Load the 200 test cases and their hidden answer key.
 data: migrate
 	uv run shortstop-testdata
+
+# Score the rules on the practice cases. Needs `make data` once first.
+baseline: migrate
+	uv run shortstop-baseline

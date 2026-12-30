@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 shortstop-testdata = "shortstop.testdata.load:main"
 shortstop-import = "shortstop.balancetrail:main"
+shortstop-baseline = "shortstop.baseline:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]

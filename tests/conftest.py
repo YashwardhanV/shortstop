@@ -7,6 +7,10 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from shortstop.config import Settings
+from shortstop.models import Base
+from shortstop.testdata.generator import SEED, Dataset, generate
+from shortstop.testdata.load import load
+from shortstop.tools import Toolbox, open_toolbox
 
 TEST_DATABASE = "shortstop_test"
 
@@ -64,3 +68,33 @@ def agent_engine(database_url: URL) -> Iterator[Engine]:
     engine = create_engine(agent_url.set(database=database_url.database))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def agent_settings(database_url: URL) -> Settings:
+    """Settings whose agent login points at the test database."""
+    agent_url = make_url(Settings().agent_database_url).set(
+        database=database_url.database
+    )
+    return Settings(
+        database_url=database_url.render_as_string(hide_password=False),
+        agent_database_url=agent_url.render_as_string(hide_password=False),
+    )
+
+
+@pytest.fixture(scope="module")
+def test_cases(engine: Engine) -> Iterator[Dataset]:
+    """The 200 cases, committed so that the agent's separate login can see them."""
+    data = generate(SEED)
+    with Session(engine) as session, session.begin():
+        load(session, data)
+    yield data
+    tables = ", ".join(str(table) for table in Base.metadata.sorted_tables)
+    with engine.begin() as connection:
+        connection.execute(text(f"TRUNCATE {tables}"))
+
+
+@pytest.fixture
+def tools(agent_settings: Settings, test_cases: Dataset) -> Iterator[Toolbox]:
+    with open_toolbox(agent_settings) as toolbox:
+        yield toolbox
