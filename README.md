@@ -1,1 +1,62 @@
 # Shortstop
+
+Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
+
+**Status:** Phases 0 and 1 are done: the project setup and the test data. There is no agent yet.
+
+## Run it
+
+You need Docker and [uv](https://docs.astral.sh/uv/).
+
+```bash
+make check   # lint, types and tests, the same as CI
+make data    # load the 200 test cases
+```
+
+To import a real run, start BalanceTrail, upload a file and pass its run ID:
+
+```bash
+uv run shortstop-import 20f89223-b728-4e37-a6c3-78862b90f48f
+```
+
+The defaults match `docker-compose.yml` and BalanceTrail's demo login. Copy `.env.example` to `.env` to change them. To start again with an empty database, run `docker compose down -v`.
+
+## The test data
+
+200 invented cases, 25 for each cause. 60 are for practice and 140 are locked for final scoring.
+
+| Cause | What went wrong | Right action |
+|---|---|---|
+| `FEE_DEDUCTED` | The books don't have the gateway's fee | Record the fee |
+| `REFUND_NETTED` | The books don't have a refund | Link the refund |
+| `DISPUTE_DEDUCTED` | Money was held back for a dispute | Link the dispute |
+| `SETTLED_LATER` | The payment is in the next settlement | Wait and recheck |
+| `PAID_TWICE` | One order has two payments | Refund one payment |
+| `WRONG_REFERENCE` | The payment ID in the books has a typo | Link the records |
+| `LEDGER_ERROR` | The books have the wrong amount or account | Correct the ledger |
+| `UNKNOWN` | Proof is missing or points two ways | Send it to a person |
+
+- **Two causes at once.** 49 cases need two records to explain, such as a refund plus a fee.
+- **False leads.** Some cases have a refund the books already know about, or two payments that look like a double charge but are for different orders.
+- **Clean records.** 300 payments have nothing wrong, so a search finds more than the problem.
+- **Repeatable.** The seed is fixed. A test fails if the cases ever change, because scores only compare on the same cases.
+
+The tests work out every amount again from the records, without the generator's arithmetic, and check that each answer explains the full difference to the paisa.
+
+### Where the answers are kept
+
+The answer key is in its own Postgres schema, `answers`. The agent's login, `shortstop_agent`, can read the five money tables and is refused everything else. A test logs in as the agent to prove it.
+
+## Things worth knowing
+
+- **Money is whole paise** in an integer. ₹480.00 is `48000`.
+- **Razorpay's `fee` already includes `tax`.** Adding them counts the tax twice.
+- **On a payment row the payment ID is `entity_id`.** On a refund row it is `payment_id`.
+- **BalanceTrail's API returns no item ID.** Shortstop uses the line number, or the ledger's transaction ID when a row has no line.
+
+## Assumptions
+
+`settlement_line` copies the report layout in [Razorpay's Python SDK documentation](https://github.com/razorpay/razorpay-python/blob/master/documents/settlement.md). These parts are not confirmed by it:
+
+- A dispute deduction is an adjustment row with both `dispute_id` and `payment_id` filled in.
+- The fee is 2% (3% for American Express) plus 18% GST.

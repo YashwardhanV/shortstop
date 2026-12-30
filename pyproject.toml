@@ -14,6 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
+shortstop-testdata = "shortstop.testdata.load:main"
 shortstop-import = "shortstop.balancetrail:main"
 
 [build-system]
