@@ -42,5 +42,5 @@ Finished tasks move to `PROGRESS.md`.
 
 - [ ] Read the original sources of the rulebook (Razorpay's evidence guide and NPCI circular OC 240/2026-27), correct the rules and set `confirmed = true`.
 - [ ] Import the five disputes of a real Razorpay test account, and map its reason codes to our reasons.
-- [ ] 10: the dispute agent.
-- [ ] 11: submit a test dispute and tag `v2.0`.
+- [ ] Score the dispute agent on `practice`: the **Score** workflow with `oppslab`. Then fix what it shows, and score the 70 locked ones once.
+- [ ] 11: drafts and submissions through the guard and a person, 20 attack tests and a disputes screen. Then submit one real test dispute and tag `v2.0`.

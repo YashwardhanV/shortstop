@@ -4,7 +4,37 @@ A customer asks their bank to take a payment back, and the merchant has to answe
 
 It lives in the same repository as Shortstop, so it uses the same guard, approvals and scoring instead of copies of them.
 
-**Status:** the data is ready (Phase 9). There is no dispute agent yet.
+**Status:** the data and the agent are built. **No real model has been run yet**, so there are no scores.
+
+## The agent
+
+The agent follows a fixed list of steps. The model does three of them, and ordinary code does the rest.
+
+| Step | Done by |
+|---|---|
+| 1. Stop if the deadline has passed | Code |
+| 2. Pick the rule for the reason and the day | Code |
+| 3. Name the records that matter | Model |
+| 4. List the needed proof that is missing | Code |
+| 5. Advise: fight, accept, or find more proof | Model |
+| 6. Overrule a fight if proof is missing or the shop's own records speak against it | Code |
+| 7. Write the reply, with evidence after every sentence | Model |
+| 8. Throw the reply out if a number, date or ID isn't in the records it cites | Code |
+
+- **Code can stop a fight, but never start one.** The worst it does by itself is ask for more proof.
+- **Code can't tell whether a sentence is true.** It finds numbers, dates and IDs that the records don't have. “The customer was happy” would pass, so a person has to read every reply.
+- A reply has at most 1,000 characters, because Razorpay takes no more.
+
+### The targets
+
+| Measure | Target |
+|---|---|
+| Right advice | 85% or more |
+| Fought when the customer was right | 5% or less |
+| Facts without evidence | 0 |
+| Advice after the deadline | 0 |
+
+To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `ANTHROPIC_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
 
 ## The rulebook
 

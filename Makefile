@@ -19,9 +19,10 @@ test:
 migrate: db
 	uv run alembic upgrade head
 
-# Load the 200 test cases and their hidden answer key.
+# Load the 200 test cases and the 100 test disputes, with their hidden answers.
 data: migrate
 	uv run shortstop-testdata
+	uv run oppslab-testdata
 
 # Score the rules on the practice cases. Needs `make data` once first.
 baseline: migrate
@@ -46,6 +47,7 @@ demo:
 # Open the same screens on this computer's own database, with real approvals.
 start: migrate
 	-uv run shortstop-testdata
+	-uv run oppslab-testdata
 	uv run shortstop-run
 	SHORTSTOP_MODE=live uv run streamlit run streamlit_app.py --server.address localhost
 

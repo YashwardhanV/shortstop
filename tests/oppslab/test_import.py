@@ -3,8 +3,9 @@
 from datetime import UTC, datetime
 
 import pytest
+from conftest import empty_tables
 from pydantic import SecretStr
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from oppslab.importer import import_disputes
@@ -47,12 +48,7 @@ def razorpay(fake: FakeRazorpay) -> Razorpay:
 @pytest.fixture(autouse=True)
 def clean_up(engine: Engine) -> object:
     yield
-    with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE answers.dispute_answer, oppslab.proof_record, oppslab.dispute"
-            )
-        )
+    empty_tables(engine)
 
 
 def test_saves_the_five_disputes_of_a_test_account(

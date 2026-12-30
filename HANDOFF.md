@@ -4,17 +4,17 @@ Where things stand on 2026-12-30.
 
 ## In one minute
 
-Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. **Phases 0 to 9 of 11 are built.** Two claims are not proved yet:
+Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. **Phases 0 to 10 of 11 are built.** Two claims are not proved yet:
 
-1. No real model has been run, so there are no scores.
+1. No real model has been run, so there are no scores for either agent.
 2. No refund has gone through Razorpay's own test mode, only through our fake.
 
-The next step is the user's: add `ANTHROPIC_API_KEY`, then run the **Score** workflow. Meanwhile Claude carries on with Phase 10, OppsLab's dispute agent.
+The next step is the user's: add `ANTHROPIC_API_KEY`, then run the **Score** workflow. Meanwhile Claude carries on with Phase 11, submitting disputes.
 
 ## Branches
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: Phases 0 to 6. Phases 7 to 9 go there when the user says so.
+- `main`: Phases 0 to 6. Phases 7 to 10 go there when the user says so.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
 ## How a case flows

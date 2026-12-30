@@ -6,8 +6,10 @@ hidden `answers` schema as Shortstop's, which that login can't open.
 
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oppslab.rulebook import Proof, Reason
@@ -56,6 +58,55 @@ class ProofRecord(Base):
     kind: Mapped[str]
     happened_at: Mapped[datetime]
     details: Mapped[dict[str, Any]]
+
+
+STOP_REASONS = (
+    "decided",
+    "deadline_passed",
+    "no_reason",
+    "rejected",
+    "reply_rejected",
+    "no_answer",
+    "out_of_time",
+    "out_of_budget",
+    "model_error",
+)
+
+
+class DisputeRunRecord(Base):
+    """One attempt by the agent to deal with a dispute."""
+
+    __tablename__ = "dispute_run"
+    __table_args__ = (
+        one_of("choice", CHOICES),
+        one_of("model_choice", CHOICES),
+        one_of("stop_reason", STOP_REASONS),
+        {"schema": "oppslab"},
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    dispute_id: Mapped[str] = mapped_column(
+        ForeignKey("oppslab.dispute.id"), index=True
+    )
+    model: Mapped[str]
+    prompt_version: Mapped[str]
+    rulebook_version: Mapped[str]
+    # After code has had its say. Empty when the agent could not decide.
+    choice: Mapped[str | None]
+    model_choice: Mapped[str | None]
+    stop_reason: Mapped[str]
+    detail: Mapped[str | None]
+    why: Mapped[str | None]
+    evidence_ids: Mapped[list[str]]
+    missing: Mapped[list[str]]
+    reply: Mapped[str | None]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    cost_microusd: Mapped[int]
+    duration_ms: Mapped[int]
+    # Every model reply and lookup, in order.
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
 
 
 class DisputeAnswer(Base):

@@ -30,17 +30,19 @@ class AlreadyScoredError(Exception):
     pass
 
 
-def report_path(split: str, release: str | None, folder: Path = REPORTS) -> Path:
+def report_path(
+    split: str, release: str | None, folder: Path = REPORTS, prefix: str = "scores"
+) -> Path:
     """Where the report goes. Refuses to score the locked cases twice for a release.
 
     Looking at the locked scores after every change would slowly tune the agent to
     them, and they would stop meaning anything.
     """
     if split == "practice":
-        return folder / "scores-practice.md"
+        return folder / f"{prefix}-practice.md"
     if not release or not re.fullmatch(r"v\d+\.\d+(\.\d+)?", release):
         raise ValueError("the locked cases need a release like v0.1")
-    path = folder / f"scores-{release}.md"
+    path = folder / f"{prefix}-{release}.md"
     if path.exists():
         raise AlreadyScoredError(f"{release} already has its scores, in {path}")
     return path

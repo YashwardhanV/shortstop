@@ -10,6 +10,7 @@ from dataclasses import astuple, fields
 from datetime import date
 
 import pytest
+from conftest import empty_tables
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
@@ -204,10 +205,4 @@ def test_the_agent_can_read_disputes_and_records_but_not_the_answers(
             agent.execute(text("SET TRANSACTION READ WRITE"))
             agent.execute(text("DELETE FROM oppslab.dispute"))
     finally:
-        with engine.begin() as connection:
-            connection.execute(
-                text(
-                    "TRUNCATE answers.dispute_answer, oppslab.proof_record, "
-                    "oppslab.dispute"
-                )
-            )
+        empty_tables(engine)

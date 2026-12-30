@@ -4,6 +4,11 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-30
 
+### Phase 10. Dispute agent: built, no real scores yet
+- Fixed steps: the model collects proof, advises and writes the reply. Code does the rest and has the last word on fighting.
+- Code throws out a reply with a number, date or ID that its cited records don't have.
+- A scorer for the plan's four measures, plus one for giving up when the merchant is right.
+
 ### Phase 9. Dispute data: done, with unconfirmed rules
 - 100 invented disputes: 45 to fight, 35 to accept, 20 that need more proof. 30 for practice, 70 locked.
 - A dated rulebook. A test picks the right rule for a dispute raised on 24 and on 25 November 2026.

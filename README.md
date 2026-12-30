@@ -214,7 +214,7 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 ## OppsLab
 
-The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. Its data is ready, but the agent isn't built yet.
+The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It is built, but no real model has been run on it yet.
 
 ## Things worth knowing
 

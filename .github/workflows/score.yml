@@ -5,6 +5,11 @@ name: Score
 on:
   workflow_dispatch:
     inputs:
+      agent:
+        description: Which agent
+        type: choice
+        options: [shortstop, oppslab]
+        default: shortstop
       split:
         description: Which cases. Use locked only once per release
         type: choice
@@ -29,18 +34,20 @@ jobs:
       - name: Score
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AGENT: ${{ inputs.agent }}
           SPLIT: ${{ inputs.split }}
           RELEASE: ${{ inputs.release }}
         run: |
           set -o pipefail
-          uv run shortstop-score "$SPLIT" ${RELEASE:+--release "$RELEASE"} | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run "$AGENT-score" "$SPLIT" ${RELEASE:+--release "$RELEASE"} | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save every run, so that paid runs can be replayed for free
         if: always()
-        run: docker compose exec -T db pg_dump -U shortstop --data-only -t 'investigation*' shortstop > runs.sql
+        run: docker compose exec -T db pg_dump -U shortstop --data-only -t 'investigation*' -t oppslab.dispute_run shortstop > runs.sql
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: scores
           path: |
             reports/scores-*.md
+            reports/disputes-*.md
             runs.sql
