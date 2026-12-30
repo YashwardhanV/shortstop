@@ -212,6 +212,10 @@ The report gives each score with a likely range, the cost and time per case, and
 
 Start the **Score** workflow from the Actions tab. The locked cases need a release name, and are refused once that release's report is in `reports/`. Commit the report straight after a locked run, because that file is what prevents a second one.
 
+## OppsLab
+
+The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. Its data is ready, but the agent isn't built yet.
+
 ## Things worth knowing
 
 - **Money is whole paise** in an integer. ₹480.00 is `48000`.

@@ -38,8 +38,9 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] When real runs exist, replace the scripted recording with them.
 - [ ] Tag `v1.0` after the locked cases have been scored.
 
-## Phases 9 to 11. OppsLab
+## Phases 9 to 11. OppsLab, still open
 
-- [ ] 9: 100 labelled dispute cases and a dated rulebook.
+- [ ] Read the original sources of the rulebook (Razorpay's evidence guide and NPCI circular OC 240/2026-27), correct the rules and set `confirmed = true`.
+- [ ] Import the five disputes of a real Razorpay test account, and map its reason codes to our reasons.
 - [ ] 10: the dispute agent.
 - [ ] 11: submit a test dispute and tag `v2.0`.

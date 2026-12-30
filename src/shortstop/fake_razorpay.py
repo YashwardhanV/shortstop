@@ -50,6 +50,7 @@ class FakeRazorpay:
         self.payments = payments
         self.refunds: list[dict[str, Any]] = []
         self.by_key: dict[str, tuple[object, dict[str, Any]]] = {}
+        self.disputes: list[dict[str, Any]] = []
         # Used up one at a time, by the next refund requests.
         self.faults: list[Fault] = []
         self.lookups_fail = False
@@ -69,6 +70,8 @@ class FakeRazorpay:
             good = base64.b64encode(f"{FAKE_KEY}:{FAKE_SECRET}".encode()).decode()
             if request.headers.get("authorization") != f"Basic {good}":
                 return problem(401, "Authentication failed")
+            if (request.method, request.url.path) == ("GET", "/v1/disputes"):
+                return listed(self.disputes)
             path = REFUND.fullmatch(request.url.path)
             if path is None:
                 return problem(404, "The requested URL was not found")
@@ -141,13 +144,16 @@ class FakeRazorpay:
         return httpx.Response(200, json=refund)
 
     def list_refunds(self, payment_id: str) -> httpx.Response:
-        items = self.of(payment_id)
-        return httpx.Response(
-            200, json={"entity": "collection", "count": len(items), "items": items}
-        )
+        return listed(self.of(payment_id))
 
     def of(self, payment_id: str) -> list[dict[str, Any]]:
         return [r for r in self.refunds if r["payment_id"] == payment_id]
+
+
+def listed(items: list[dict[str, Any]]) -> httpx.Response:
+    return httpx.Response(
+        200, json={"entity": "collection", "count": len(items), "items": items}
+    )
 
 
 def problem(status: int, description: str) -> httpx.Response:

@@ -1,6 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+import oppslab.models  # noqa: F401  Adds its tables to Base.
 from shortstop.config import Settings
 from shortstop.models import Base
 

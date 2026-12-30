@@ -1,0 +1,127 @@
+# What a merchant needs to show for each kind of dispute, and from which day.
+#
+# `needed` must all be there before a dispute can be fought. `helpful` makes the case
+# stronger. `until` is the first day the rule no longer applies. `confirmed = false`
+# means that nobody has read the original source yet. Check those before relying on them.
+version = "1"
+
+# --- Cards, and UPI before 25 November 2026 -------------------------------------------
+# The proof comes from Razorpay's evidence guide, as summarised in the build plan. The
+# split into needed and helpful is our own choice.
+
+[[rules]]
+reason = "GOODS_NOT_RECEIVED"
+method = "card"
+since = 2020-01-01
+needed = ["delivery"]
+helpful = ["chat", "policy"]
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "REFUND_NOT_PROCESSED"
+method = "card"
+since = 2020-01-01
+needed = ["refund", "bank"]
+helpful = []
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "CHARGED_TWICE"
+method = "card"
+since = 2020-01-01
+needed = ["authorisation", "invoice"]
+helpful = []
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "NOT_RECOGNISED"
+method = "card"
+since = 2020-01-01
+needed = ["authorisation", "invoice"]
+helpful = ["delivery"]
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "GOODS_NOT_RECEIVED"
+method = "upi"
+since = 2020-01-01
+until = 2026-11-25
+needed = ["delivery"]
+helpful = ["chat", "policy"]
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "REFUND_NOT_PROCESSED"
+method = "upi"
+since = 2020-01-01
+until = 2026-11-25
+needed = ["refund", "bank"]
+helpful = []
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "CHARGED_TWICE"
+method = "upi"
+since = 2020-01-01
+until = 2026-11-25
+needed = ["authorisation", "invoice"]
+helpful = []
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+[[rules]]
+reason = "NOT_RECOGNISED"
+method = "upi"
+since = 2020-01-01
+until = 2026-11-25
+needed = ["authorisation", "invoice"]
+helpful = ["delivery"]
+source = "https://razorpay.com/docs/build/llm-docs/payments/disputes/submit-evidence.md"
+confirmed = false
+
+# --- UPI from 25 November 2026 --------------------------------------------------------
+# NPCI circular OC 240/2026-27. Summaries of it agree on the date, and say that its list
+# of proof includes the UPI payment receipt with the transaction reference. The circular
+# itself has not been read.
+
+[[rules]]
+reason = "GOODS_NOT_RECEIVED"
+method = "upi"
+since = 2026-11-25
+needed = ["delivery", "payment_receipt"]
+helpful = ["chat", "policy"]
+source = "https://teamleaseregtech.com/updates/article/61096/npci-standardisation-of-upi-dispute-management-rules-in-urcs/"
+confirmed = false
+
+[[rules]]
+reason = "REFUND_NOT_PROCESSED"
+method = "upi"
+since = 2026-11-25
+needed = ["refund", "bank", "payment_receipt"]
+helpful = []
+source = "https://teamleaseregtech.com/updates/article/61096/npci-standardisation-of-upi-dispute-management-rules-in-urcs/"
+confirmed = false
+
+[[rules]]
+reason = "CHARGED_TWICE"
+method = "upi"
+since = 2026-11-25
+needed = ["authorisation", "invoice", "payment_receipt"]
+helpful = []
+source = "https://teamleaseregtech.com/updates/article/61096/npci-standardisation-of-upi-dispute-management-rules-in-urcs/"
+confirmed = false
+
+[[rules]]
+reason = "NOT_RECOGNISED"
+method = "upi"
+since = 2026-11-25
+needed = ["authorisation", "invoice", "payment_receipt"]
+helpful = ["delivery"]
+source = "https://teamleaseregtech.com/updates/article/61096/npci-standardisation-of-upi-dispute-management-rules-in-urcs/"
+confirmed = false

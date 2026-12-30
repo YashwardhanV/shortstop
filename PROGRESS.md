@@ -4,6 +4,12 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-30
 
+### Phase 9. Dispute data: done, with unconfirmed rules
+- 100 invented disputes: 45 to fight, 35 to accept, 20 that need more proof. 30 for practice, 70 locked.
+- A dated rulebook. A test picks the right rule for a dispute raised on 24 and on 25 November 2026.
+- An importer for Razorpay's test disputes, tried only against the fake.
+- The rules come from summaries of NPCI's and Razorpay's pages, so all are marked unconfirmed.
+
 ### Phase 8. Release: screens and README built, demo not online yet
 - Four Streamlit screens: cases, investigation, approvals and results. `make demo` opens them from a fresh clone with nothing but uv.
 - The demo plays a recording and is the default. It has no database, model or payment code. A script played the model's part, and every screen says so.

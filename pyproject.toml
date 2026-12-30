@@ -22,6 +22,8 @@ shortstop-import = "shortstop.balancetrail:main"
 shortstop-baseline = "shortstop.baseline:main"
 shortstop-investigate = "shortstop.investigations:main"
 shortstop-score = "shortstop.score_run:main"
+oppslab-testdata = "oppslab.testdata:main"
+oppslab-import = "oppslab.importer:main"
 shortstop-run = "shortstop.pipeline:main"
 shortstop-record = "shortstop.app.record:main"
 shortstop-attack = "shortstop.attacks.run:main"
@@ -33,6 +35,9 @@ shortstop-fake-razorpay = "shortstop.fake_razorpay:main"
 [build-system]
 requires = ["uv_build>=0.9,<1"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["shortstop", "oppslab"]
 
 [tool.ruff]
 line-length = 88
@@ -52,6 +57,7 @@ files = ["src", "tests", "migrations"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 addopts = "--strict-markers --strict-config"
 filterwarnings = ["error"]
 

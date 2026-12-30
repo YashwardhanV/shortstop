@@ -5,6 +5,7 @@ from shop import Shop
 from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
+import oppslab.models  # noqa: F401  Adds its tables to Base.
 from shortstop.config import Settings
 from shortstop.models import Base, GuardSwitch
 from shortstop.scratch import throwaway_database

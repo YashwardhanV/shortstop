@@ -87,6 +87,13 @@ class Razorpay:
                 return self.read(item, payment_id, amount_paise, receipt)
         return None
 
+    def list_disputes(self) -> list[object]:
+        body = self.call("GET", "/v1/disputes", params={"count": PAGE})
+        items = body.get("items")
+        if not isinstance(items, list) or len(items) >= PAGE:
+            raise UnclearError("the list of disputes can't be trusted to be complete")
+        return items
+
     def call(self, method: str, path: str, **options: object) -> dict[str, object]:
         try:
             response = self.http.request(method, path, **options)  # type: ignore[arg-type]

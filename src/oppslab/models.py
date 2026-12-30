@@ -1,0 +1,77 @@
+"""OppsLab's tables. They live beside Shortstop's, in a schema of their own.
+
+The agent's login can read the disputes and the records. The answers are in the same
+hidden `answers` schema as Shortstop's, which that login can't open.
+"""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+
+from oppslab.rulebook import Proof, Reason
+from shortstop.models import Base, one_of
+
+CHOICES = ("FIGHT", "ACCEPT", "MORE_PROOF")
+RECORD_KINDS = ("customer", *Proof)
+
+
+class Dispute(Base):
+    """A customer asked their bank to take a payment back."""
+
+    __tablename__ = "dispute"
+    __table_args__ = (
+        one_of("reason", tuple(Reason)),
+        one_of("method", ("card", "upi")),
+        CheckConstraint("amount_paise > 0", name="amount_positive"),
+        {"schema": "oppslab"},
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    payment_id: Mapped[str] = mapped_column(index=True)
+    # These four are empty for a dispute that came straight from Razorpay.
+    order_id: Mapped[str | None]
+    customer_id: Mapped[str | None] = mapped_column(index=True)
+    reason: Mapped[str | None]
+    method: Mapped[str | None]
+    amount_paise: Mapped[int]
+    amount_deducted_paise: Mapped[int]
+    # Razorpay's own code. In test mode it doesn't say what the complaint is.
+    reason_code: Mapped[str]
+    phase: Mapped[str]
+    status: Mapped[str]
+    respond_by: Mapped[datetime]
+    created_at: Mapped[datetime]
+
+
+class ProofRecord(Base):
+    """Something the shop has on file: an invoice, a parcel, a chat, a login."""
+
+    __tablename__ = "proof_record"
+    __table_args__ = (one_of("kind", RECORD_KINDS), {"schema": "oppslab"})
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    customer_id: Mapped[str] = mapped_column(index=True)
+    kind: Mapped[str]
+    happened_at: Mapped[datetime]
+    details: Mapped[dict[str, Any]]
+
+
+class DisputeAnswer(Base):
+    """The hidden right answer to one test dispute."""
+
+    __tablename__ = "dispute_answer"
+    __table_args__ = (
+        one_of("choice", CHOICES),
+        one_of("split", ("practice", "locked")),
+        {"schema": "answers"},
+    )
+
+    dispute_id: Mapped[str] = mapped_column(
+        ForeignKey("oppslab.dispute.id"), primary_key=True
+    )
+    split: Mapped[str]
+    choice: Mapped[str]
+    variant: Mapped[str]
+    evidence_ids: Mapped[list[str]]
