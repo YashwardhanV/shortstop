@@ -2,7 +2,7 @@
 
 When a customer asks their bank to reverse a payment, the store has to answer with proof before a deadline. OppsLab will gather that proof, say whether to fight or accept, and draft the reply. It lives in the same repository as [Shortstop](../README.md) so that both use one guard.
 
-**Status:** the data is built: a dated rulebook, 100 labelled disputes and a reader for Razorpay's test disputes. There is **no agent yet**, so there are no results to show.
+**Status:** the data and everything that needs no AI are built: a dated rulebook, 100 labelled disputes, the checks around a reply, and plain rules to beat. There is **no agent yet**.
 
 ## Run it
 
@@ -11,6 +11,7 @@ You need Docker and [uv](https://docs.astral.sh/uv/). Run these from this folder
 ```bash
 make check     # lint, types and tests, the same as CI
 make data      # load the 100 test disputes
+make baseline  # score the plain rules on the practice cases
 make disputes  # read the disputes in your Razorpay test account (needs a test key)
 ```
 
@@ -49,6 +50,22 @@ The defaults match `docker-compose.yml`. Copy `.env.example` to `.env` to change
 - **Repeatable.** The seed is fixed. A test fails if the cases ever change, because scores only compare on the same cases.
 
 The answers are in their own Postgres schema, `answers`. The agent's login, `oppslab_agent`, can read the records and is refused everything else. A test logs in as the agent to prove it.
+
+## Before anyone decides
+
+[`prepare`](src/oppslab/prepare.py) settles what plain code can. It stops, and says why, if the dispute isn't open, the deadline has passed or no rule covers its code. Otherwise it lists each kind of proof the rule asks for, with the records that provide it or as missing. A missing item isn't always needed to win: two real orders answer a double charge without any refund.
+
+## The draft check
+
+[`draft`](src/oppslab/draft.py) rejects a reply unless every sentence cites a record from the same case. Every amount, date, number and ID in a sentence must also appear in a record it cites, so a real ID can't back an invented figure.
+
+It can't judge meaning. "The customer was rude" passes if it cites any real record, and so does a number written as a word. That is one reason a person will approve the exact text.
+
+## The baseline to beat
+
+Plain rules answer only when structured records settle a case, and never read a chat. On the 30 practice cases they got **25 right, 0 wrong, and left 5 for the agent** ([full table](reports/rules-baseline.md)).
+
+**That is a warning about the data, not a result to be proud of.** The same author made up the cases and the rules, and the cases are tidy: only 17 of the 100 turn on what somebody wrote. An agent can barely show its worth on so few, so the cases need to get harder before one is built.
 
 ## Razorpay's test disputes
 

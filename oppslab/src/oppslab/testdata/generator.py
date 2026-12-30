@@ -752,6 +752,9 @@ def log_not_found(world: World, start: Start) -> Outcome:
     )
 
 
+Recipe = Callable[[World, Start], Outcome]
+
+
 # --- The mix ------------------------------------------------------------------------
 
 
@@ -759,7 +762,7 @@ def log_not_found(world: World, start: Start) -> Outcome:
 class Batch:
     """How many cases to make with a recipe, and how many of those are practice."""
 
-    recipe: Callable[[World, Start], Outcome]
+    recipe: Recipe
     cases: int
     practice: int
     networks: tuple[str, ...] = NETWORKS

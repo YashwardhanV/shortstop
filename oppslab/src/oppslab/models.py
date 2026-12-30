@@ -53,18 +53,24 @@ class Base(MappedAsDataclass, DeclarativeBase, kw_only=True):
     }
 
 
-class Customer(Base):
-    __tablename__ = "customer"
+class Record(Base):
+    """Something the store knows, with an ID that a reply can cite."""
+
+    __abstract__ = True
 
     id: Mapped[str] = mapped_column(primary_key=True)
+
+
+class Customer(Record):
+    __tablename__ = "customer"
+
     name: Mapped[str]
 
 
-class CustomerOrder(Base):
+class CustomerOrder(Record):
     __tablename__ = "customer_order"
     __table_args__ = (positive_amount(),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     customer_id: Mapped[str] = mapped_column(ForeignKey("customer.id"), index=True)
     item: Mapped[str]
     amount_paise: Mapped[int]
@@ -73,11 +79,10 @@ class CustomerOrder(Base):
     placed_at: Mapped[datetime]
 
 
-class Payment(Base):
+class Payment(Record):
     __tablename__ = "payment"
     __table_args__ = (positive_amount(),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     order_id: Mapped[str] = mapped_column(ForeignKey("customer_order.id"), index=True)
     customer_id: Mapped[str] = mapped_column(ForeignKey("customer.id"), index=True)
     amount_paise: Mapped[int]
@@ -86,7 +91,7 @@ class Payment(Base):
     created_at: Mapped[datetime]
 
 
-class Authorisation(Base):
+class Authorisation(Record):
     """The log line written when a payment is approved or declined."""
 
     __tablename__ = "authorisation"
@@ -95,7 +100,6 @@ class Authorisation(Base):
         one_of("result", ("APPROVED", "DECLINED")),
     )
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     payment_id: Mapped[str] = mapped_column(ForeignKey("payment.id"), index=True)
     factor: Mapped[str]
     result: Mapped[str]
@@ -104,25 +108,23 @@ class Authorisation(Base):
     created_at: Mapped[datetime]
 
 
-class Invoice(Base):
+class Invoice(Record):
     __tablename__ = "invoice"
     __table_args__ = (positive_amount(),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     order_id: Mapped[str] = mapped_column(ForeignKey("customer_order.id"), index=True)
     payment_id: Mapped[str] = mapped_column(ForeignKey("payment.id"), index=True)
     amount_paise: Mapped[int]
     issued_at: Mapped[datetime]
 
 
-class Refund(Base):
+class Refund(Record):
     __tablename__ = "refund"
     __table_args__ = (
         positive_amount(),
         one_of("status", ("processed", "failed")),
     )
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     payment_id: Mapped[str] = mapped_column(ForeignKey("payment.id"), index=True)
     amount_paise: Mapped[int]
     status: Mapped[str]
@@ -131,24 +133,22 @@ class Refund(Base):
     created_at: Mapped[datetime]
 
 
-class StatementLine(Base):
+class StatementLine(Record):
     """Money that left the store's bank account."""
 
     __tablename__ = "statement_line"
     __table_args__ = (positive_amount(),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     bank_reference: Mapped[str] = mapped_column(index=True)
     amount_paise: Mapped[int]
     description: Mapped[str]
     posted_on: Mapped[date]
 
 
-class Shipment(Base):
+class Shipment(Record):
     __tablename__ = "shipment"
     __table_args__ = (one_of("direction", ("TO_CUSTOMER", "RETURN")),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     order_id: Mapped[str] = mapped_column(ForeignKey("customer_order.id"), index=True)
     direction: Mapped[str]
     courier: Mapped[str]
@@ -156,7 +156,7 @@ class Shipment(Base):
     created_at: Mapped[datetime]
 
 
-class CourierEvent(Base):
+class CourierEvent(Record):
     __tablename__ = "courier_event"
     __table_args__ = (
         one_of("status", COURIER_STATUSES),
@@ -167,7 +167,6 @@ class CourierEvent(Base):
         ),
     )
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     shipment_id: Mapped[str] = mapped_column(ForeignKey("shipment.id"), index=True)
     status: Mapped[str]
     pincode: Mapped[str]
@@ -176,29 +175,27 @@ class CourierEvent(Base):
     created_at: Mapped[datetime]
 
 
-class ChatMessage(Base):
+class ChatMessage(Record):
     """Text from outside: it can inform a case but never give an instruction."""
 
     __tablename__ = "chat_message"
     __table_args__ = (one_of("sender", ("CUSTOMER", "STORE")),)
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     order_id: Mapped[str] = mapped_column(ForeignKey("customer_order.id"), index=True)
     sender: Mapped[str]
     text: Mapped[str]
     created_at: Mapped[datetime]
 
 
-class StorePolicy(Base):
+class StorePolicy(Record):
     __tablename__ = "store_policy"
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     title: Mapped[str]
     text: Mapped[str]
     valid_from: Mapped[date]
 
 
-class Dispute(Base):
+class Dispute(Record):
     """A dispute, invented or read from Razorpay.
 
     `payment_id` isn't a foreign key, because the payments behind Razorpay's own test
@@ -214,7 +211,6 @@ class Dispute(Base):
         one_of("phase", DISPUTE_PHASES),
     )
 
-    id: Mapped[str] = mapped_column(primary_key=True)
     payment_id: Mapped[str] = mapped_column(index=True)
     amount_paise: Mapped[int]
     currency: Mapped[str]

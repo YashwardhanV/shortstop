@@ -64,3 +64,15 @@ def agent_engine(database_url: URL) -> Iterator[Engine]:
     engine = create_engine(agent_url.set(database=database_url.database))
     yield engine
     engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def agent_settings(database_url: URL) -> Settings:
+    """Settings whose agent login points at the test database."""
+    agent_url = make_url(Settings().agent_database_url).set(
+        database=database_url.database
+    )
+    return Settings(
+        database_url=database_url.render_as_string(hide_password=False),
+        agent_database_url=agent_url.render_as_string(hide_password=False),
+    )

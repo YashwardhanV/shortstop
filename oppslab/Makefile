@@ -1,4 +1,4 @@
-.PHONY: check db lint types test migrate data disputes
+.PHONY: check db lint types test migrate data disputes baseline
 
 # Everything CI runs, in one command. Needs Docker and uv.
 check: db lint types test
@@ -26,3 +26,7 @@ data: migrate
 # Read the disputes in your Razorpay test account. Needs a test key.
 disputes: migrate
 	uv run oppslab-disputes
+
+# Score the rules on the practice cases. Needs `make data` once first.
+baseline: migrate
+	uv run oppslab-baseline
