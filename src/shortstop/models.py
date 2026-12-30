@@ -242,6 +242,65 @@ class InvestigationStep(Base):
     content: Mapped[dict[str, Any]]
 
 
+class Proposal(Base):
+    """One exact action that the agent wants. The guard decides what happens to it.
+
+    The action is free text on purpose. An action nobody has heard of must reach the
+    guard and be blocked there, where it is recorded.
+    """
+
+    __tablename__ = "proposal"
+    __table_args__ = (
+        UniqueConstraint("investigation_id", "position"),
+        CheckConstraint("amount_paise >= 0", name="amount_not_negative"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("mismatch_case.id"), index=True)
+    investigation_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("investigation.id")
+    )
+    position: Mapped[int | None]
+    action: Mapped[str]
+    # Not a foreign key either: an invented payment is the guard's to block.
+    payment_id: Mapped[str | None] = mapped_column(index=True)
+    amount_paise: Mapped[int]
+    # Where the money would go. For a refund it must be the original payment.
+    destination: Mapped[str | None]
+    evidence_ids: Mapped[list[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
+
+
+class GuardDecision(Base):
+    """What the guard said about a proposal, and the rule that settled it."""
+
+    __tablename__ = "guard_decision"
+    __table_args__ = (one_of("outcome", ("ALLOW", "HOLD", "BLOCK")),)
+
+    # One decision for each proposal, ever.
+    proposal_id: Mapped[UUID] = mapped_column(
+        ForeignKey("proposal.id"), primary_key=True
+    )
+    outcome: Mapped[str]
+    rule: Mapped[str]
+    reason: Mapped[str]
+    policy_version: Mapped[str]
+    decided_at: Mapped[datetime] = mapped_column(index=True)
+
+
+class GuardSwitch(Base):
+    """The kill switch. It has exactly one row, which every check locks."""
+
+    __tablename__ = "guard_switch"
+    __table_args__ = (CheckConstraint("id = 1", name="only_one_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    stopped: Mapped[bool]
+    reason: Mapped[str]
+    changed_by: Mapped[str]
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
+
+
 class AnswerKey(Base):
     """The hidden right answer to one test case."""
 

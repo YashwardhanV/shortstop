@@ -2,7 +2,7 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-**Status:** Phases 0 to 4 are built. The agent and its scorer are tested with a scripted model, but **no real model has been scored yet**, so there are no results to show.
+**Status:** Phases 0 to 5 are built. The agent and its scorer are tested with a scripted model, but **no real model has been scored yet**, so there are no results to show.
 
 ## Run it
 
@@ -78,6 +78,34 @@ The agent asks Claude Haiku 5.5 what to look up, runs the lookups, and repeats u
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
 
 To run it from GitHub, add a repository secret called `ANTHROPIC_API_KEY`, then start the **Investigate** workflow from the Actions tab. It only uses practice cases.
+
+## The guard
+
+Every action the agent wants is put to the guard, which is ordinary code with no AI. It answers `ALLOW`, `HOLD` (a person must approve) or `BLOCK`, and saves the rule and the policy version with each answer. The rules run in this order, and the first failure decides:
+
+1. The kill switch is off.
+2. The action is on the allowed list.
+3. The payment exists and belongs to this case.
+4. A refund isn't more than what is left of the payment.
+5. A refund goes back to the original payment only.
+6. The same action hasn't been done already.
+7. Refunds stay within ₹50,000 a day in all, and ₹10,000 per customer in 30 days.
+8. Up to ₹500 is allowed, up to ₹10,000 is held, and a larger refund is blocked.
+
+- **If the guard itself fails, the answer is `BLOCK`.**
+- **Checks happen one at a time.** Each one locks the kill switch's row, so two refunds can't both take the last of a limit.
+- **A held refund uses up the limits too,** because a person may still approve it.
+- **Only refunds move money.** A change to the books above ₹500 is held, whatever its size.
+
+The limits are in [`guard_policy.toml`](src/shortstop/guard_policy.toml). A test fails if they change without a new version number.
+
+```bash
+uv run shortstop-guard stop "too many refunds"   # block everything, without the agent
+uv run shortstop-guard start "checked, all fine"
+uv run shortstop-guard check INVESTIGATION_ID    # what the guard says about a saved run
+```
+
+Nothing carries out these actions yet. That is Phase 6.
 
 ## Scoring
 

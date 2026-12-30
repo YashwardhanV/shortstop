@@ -7,7 +7,7 @@ from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from shortstop.config import Settings
-from shortstop.models import Base
+from shortstop.models import Base, GuardSwitch
 from shortstop.testdata.generator import SEED, Dataset, generate
 from shortstop.testdata.load import load
 from shortstop.tools import Toolbox, open_toolbox
@@ -89,9 +89,19 @@ def test_cases(engine: Engine) -> Iterator[Dataset]:
     with Session(engine) as session, session.begin():
         load(session, data)
     yield data
-    tables = ", ".join(str(table) for table in Base.metadata.sorted_tables)
+    empty_tables(engine)
+
+
+def empty_tables(engine: Engine) -> None:
+    """Remove every row, and leave the guard's switch as a new database has it."""
+    tables = ", ".join(
+        str(table)
+        for table in Base.metadata.sorted_tables
+        if table.name != GuardSwitch.__tablename__
+    )
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {tables}"))
+        connection.execute(text("UPDATE guard_switch SET stopped = false"))
 
 
 @pytest.fixture

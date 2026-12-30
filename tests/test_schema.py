@@ -59,3 +59,21 @@ def test_agent_has_no_write_permission(agent_engine: Engine, table: str) -> None
         connection.execute(text("SET TRANSACTION READ WRITE"))
         with pytest.raises(ProgrammingError, match="permission denied for table"):
             connection.execute(text(f"DELETE FROM {table}"))
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        table.name
+        for table in Base.metadata.sorted_tables
+        if table.schema is None and table.name not in MONEY_TABLES
+    ],
+)
+def test_agent_cannot_see_runs_proposals_or_the_guard(
+    agent_engine: Engine, table: str
+) -> None:
+    with (
+        agent_engine.connect() as connection,
+        pytest.raises(ProgrammingError, match="permission denied for table"),
+    ):
+        connection.execute(text(f"SELECT * FROM {table}"))

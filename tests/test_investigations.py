@@ -2,7 +2,7 @@
 
 import pytest
 from scripted import ScriptedModel, answer
-from sqlalchemy import Engine, select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from test_investigator import practice
 
@@ -78,14 +78,6 @@ def test_the_saved_record_says_what_was_found_and_what_to_do(
     assert Part(
         Cause(finding.cause), finding.amount_paise, finding.evidence_ids
     ) == Part(Cause(part.cause), part.amount_paise, part.evidence_ids)
-
-
-def test_the_agents_login_cannot_read_saved_runs(agent_engine: Engine) -> None:
-    with (
-        agent_engine.connect() as connection,
-        pytest.raises(Exception, match="permission denied for table investigation"),
-    ):
-        connection.execute(text("SELECT * FROM investigation"))
 
 
 def test_picks_different_practice_cases_that_the_rules_leave(
