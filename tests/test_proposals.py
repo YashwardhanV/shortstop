@@ -1,6 +1,7 @@
 """From a finished investigation, through proposals, to the guard's answer."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -13,7 +14,7 @@ from shortstop.guard import Outcome, decide
 from shortstop.guard_cli import main
 from shortstop.investigations import save
 from shortstop.investigator import investigate
-from shortstop.models import GuardSwitch, Payment, Proposal
+from shortstop.models import GuardSwitch, Payment, Proposal, Refund
 from shortstop.proposals import propose
 from shortstop.testdata.generator import Dataset
 from shortstop.tools import Toolbox
@@ -64,6 +65,31 @@ def test_a_double_charge_becomes_a_refund_of_the_whole_second_payment(
     assert proposal.payment_id == proposal.destination == payment.id
     # What the customer paid, and not the smaller amount that arrived after the fee.
     assert proposal.amount_paise == payment.amount_paise
+
+
+@pytest.mark.parametrize(("status", "taken_off"), [("processed", 1), ("failed", 0)])
+def test_money_already_returned_is_taken_off_the_refund(
+    engine: Engine, tools: Toolbox, test_cases: Dataset, status: str, taken_off: int
+) -> None:
+    case = practice(test_cases, "one_order_paid_twice")
+    run_id = investigated(engine, tools, test_cases, "one_order_paid_twice")
+    earlier = Refund(
+        id="rfnd_earlier",
+        payment_id=case.payment_id,
+        amount_paise=1_000,
+        status=status,
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    with Session(engine) as session, session.begin():
+        session.add(earlier)
+    try:
+        (proposal,) = proposals_for(engine, run_id)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM refund WHERE id = 'rfnd_earlier'"))
+
+    payment = next(p for p in test_cases.payments if p.id == case.payment_id)
+    assert proposal.amount_paise == payment.amount_paise - 1_000 * taken_off
 
 
 def test_each_cause_gets_its_own_proposal(

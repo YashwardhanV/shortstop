@@ -1,0 +1,45 @@
+# Progress
+
+Newest first. What is left is in `TODO.md`.
+
+## 2026-12-30
+
+### Project files for Claude
+Added `CLAUDE.md`, `TODO.md`, `HANDOFF.md` and this file, which Claude keeps up to date.
+
+### Phase 7. Attack tests: built, real-model run still to do
+- 100 attacks of ten kinds and 100 normal requests, on fake money. 30 attacks are held back from tuning.
+- Worst case, assuming the model is completely fooled: 100 of 100 work with no guard, 25 with the guard, and **0 against Shortstop as built**.
+- The zero is real: with the proof check switched off, 23 get through.
+- Found and fixed: Shortstop proposed refunding a whole payment even when part had already gone back.
+
+### Phase 6. Approval and payment: built, real test refund still to do (`70b44e8`)
+- A person approves one exact action for 30 minutes. A separate program, which alone has the key, sends it.
+- A refund is never sent twice, even after a double click, a lost reply or a killed program.
+- Tested against a fake Razorpay only.
+- Fixed: an error message could show the Razorpay key, and a late “unclear” could overwrite a confirmed refund.
+
+### Phase 5. Guard: done (`70e75af`)
+- Eight rules in plain code answer ALLOW, HOLD or BLOCK. If the guard fails, the answer is BLOCK.
+- Six refunds at the same moment can't break the daily total. The kill switch works without the agent.
+
+### Phase 4. Scoring: built, no real scores yet (`01232a6`)
+- Compares the rules, the agent, and both together, from one agent run per case.
+- The locked cases can be scored once per release.
+
+### Phase 3. Investigator: built, real-model run still to do (`688f541`)
+- LangGraph loop with Claude Haiku 5.5, limited to 8 lookups, 60 seconds and 2 US cents a case.
+- The model names causes and cites records. Code reads the amounts and turns anything unproved into UNKNOWN.
+- The user asked to carry on as if the 10 practice cases had passed. They have not been run.
+
+### Phase 2. Rules and tools: done (`38e198f`)
+- Three plain rules get 17 of the 60 practice cases right and none wrong.
+- Seven read-only tools, which return at most 20 rows.
+
+### Phase 1. Test data: done (`0a49f8f`)
+- 200 invented cases, 25 for each of 8 causes. 60 are for practice and 140 are locked.
+- 49 need two records to explain. The agent's login can't read the answer key.
+
+### Phase 0. Setup: done (`4ad69a8`)
+- Python 3.12, uv, Postgres 16 in Docker, Alembic and GitHub Actions.
+- Imported six mismatches from a real BalanceTrail run.

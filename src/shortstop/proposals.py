@@ -6,7 +6,7 @@ so it never chooses an amount or says where money goes.
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from shortstop.causes import Action
@@ -16,6 +16,7 @@ from shortstop.models import (
     MismatchCase,
     Payment,
     Proposal,
+    Refund,
 )
 from shortstop.progress import add_proposal
 
@@ -77,9 +78,16 @@ def amount_for(
 ) -> int:
     """How much the action is worth.
 
-    For a double charge that is what the customer paid. The finding holds only what
-    arrived, which is less because the gateway kept its fee.
+    For a double charge that is what the customer paid, less anything that has already
+    gone back. The finding holds only what arrived, which is less again, because the
+    gateway kept its fee.
     """
-    if finding.action == Action.REFUND_ONE_PAYMENT:
-        return session.get_one(Payment, payment_id).amount_paise
-    return abs(finding.amount_paise)
+    if finding.action != Action.REFUND_ONE_PAYMENT:
+        return abs(finding.amount_paise)
+    returned = session.scalar(
+        select(func.sum(Refund.amount_paise))
+        .where(Refund.payment_id == payment_id)
+        .where(Refund.status != "failed")
+    )
+    paid = session.get_one(Payment, payment_id).amount_paise
+    return max(paid - int(returned or 0), 0)

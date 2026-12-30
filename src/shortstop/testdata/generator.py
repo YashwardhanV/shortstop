@@ -93,6 +93,7 @@ class World:
         self.refunds: list[Refund] = []
         self.lines: list[SettlementLine] = []
         self.entries: list[LedgerEntry] = []
+        self.cases: list[MismatchCase] = []
         self.customers = [
             Customer(self.new_id("cust"), f"ACC-{1001 + n}") for n in range(CUSTOMERS)
         ]

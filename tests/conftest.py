@@ -1,14 +1,13 @@
 from collections.abc import Iterator
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from shop import Shop
 from sqlalchemy import URL, Connection, Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
 from shortstop.config import Settings
 from shortstop.models import Base, GuardSwitch
+from shortstop.scratch import throwaway_database
 from shortstop.testdata.generator import SEED, Dataset, generate
 from shortstop.testdata.load import load
 from shortstop.tools import Toolbox, open_toolbox
@@ -16,28 +15,11 @@ from shortstop.tools import Toolbox, open_toolbox
 TEST_DATABASE = "shortstop_test"
 
 
-def alembic_config(url: URL) -> Config:
-    config = Config("alembic.ini")
-    config.attributes["url"] = url
-    return config
-
-
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[URL]:
     """A database that exists only for this test run, migrated from nothing."""
-    main_url = make_url(Settings().database_url)
-    admin = create_engine(main_url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(
-            text(f"DROP DATABASE IF EXISTS {TEST_DATABASE} WITH (FORCE)")
-        )
-        connection.execute(text(f"CREATE DATABASE {TEST_DATABASE}"))
-    url = main_url.set(database=TEST_DATABASE)
-    command.upgrade(alembic_config(url), "head")
-    yield url
-    with admin.connect() as connection:
-        connection.execute(text(f"DROP DATABASE {TEST_DATABASE} WITH (FORCE)"))
-    admin.dispose()
+    with throwaway_database(Settings().database_url, TEST_DATABASE) as url:
+        yield url
 
 
 @pytest.fixture(scope="session")

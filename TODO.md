@@ -1,0 +1,45 @@
+# To do
+
+Finished tasks move to `PROGRESS.md`.
+
+## Needs the user
+
+- [ ] Add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
+- [ ] Switch the default branch to `main` (Settings → General → Default branch).
+- [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
+- [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
+
+## Real-model runs, once the key is there
+
+- [ ] **Score** workflow on `practice`. This also covers Phase 3's “solves 10 practice cases”.
+- [ ] Read the failures and fix the prompt or tools. Raise `PROMPT_VERSION` if the prompt changes.
+- [ ] **Attack** workflow. Put its table in the README beside the worst case.
+- [ ] **Score** workflow on `locked`, once, for the first release. Commit its report straight away.
+
+## Phase 6, still open
+
+- [ ] A small command that loads one real Razorpay test payment as a case.
+- [ ] One real refund in Razorpay's test mode.
+- [ ] Confirm with a real call that a dispute row carries `payment_id`, and that `X-Refund-Idempotency` works.
+
+## Ideas, not agreed yet
+
+- [ ] Let the guard check for itself that a refund is deserved, by finding the second payment for the same order.
+- [ ] Add 30–50 messier cases, because the current ones were made by code and are clean.
+- [ ] Raise the ₹500 limit for bookkeeping only. About half of those fixes wait for a person today.
+- [ ] Offer the seven read-only tools as an MCP server.
+- [ ] Record runs in Langfuse.
+
+## Phase 8. Release
+
+- [ ] Four Streamlit screens: cases, one investigation, approvals and results.
+- [ ] A public demo that replays saved runs, so visitors can't spend credit or reach Razorpay.
+- [ ] README: the diagram, both results tables and known failures.
+- [ ] A two-minute video, from mismatch to approved refund.
+- [ ] Tag `v1.0`.
+
+## Phases 9 to 11. OppsLab
+
+- [ ] 9: 100 labelled dispute cases and a dated rulebook.
+- [ ] 10: the dispute agent.
+- [ ] 11: submit a test dispute and tag `v2.0`.

@@ -41,6 +41,15 @@ SHORTEST_REPLY_SECONDS = 5
 # Replies that stopped early. Any tool calls in them may be incomplete.
 UNFINISHED = ("refusal", "max_tokens", "schema_enforcement_failed")
 
+# The service is busy or down. A bad key or a bad request is our own mistake, so those
+# are not in here and will stop the program.
+SERVICE_ERRORS = (
+    ModelAPIError,
+    ModelConnectionError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
+
 LAST_LOOKUP = "That was your last lookup. Call SubmitAnswer now."
 NO_LOOKUPS = "Error: there are no lookups left. Call SubmitAnswer now."
 REMINDER = "That reply had no tool call. Call SubmitAnswer to give your answer."
@@ -316,14 +325,7 @@ class _Run:
         tools = [*(getattr(self.tools, name) for name in TOOL_NAMES), SubmitAnswer]
         try:
             reply = self.model.reply(state["messages"], tools, seconds_left)
-        except (
-            # The service is busy or down. A bad key or a bad request is our own
-            # mistake, so those are not caught.
-            ModelAPIError,
-            ModelConnectionError,
-            ModelRateLimitError,
-            ModelTimeoutError,
-        ) as error:
+        except SERVICE_ERRORS as error:
             return {"stop_reason": "model_error", "detail": type(error).__name__}
 
         usage = reply.usage_metadata

@@ -1,0 +1,28 @@
+# Runs the 200 attack-test requests against the real model. This spends API credit, so
+# it only ever starts by hand. All money in it is fake.
+name: Attack
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: make db
+      - name: Attack
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -o pipefail
+          uv run shortstop-attack --model | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: attacks
+          path: reports/attacks-with-model.md

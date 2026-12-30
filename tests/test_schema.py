@@ -2,11 +2,11 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from conftest import alembic_config
 from sqlalchemy import URL, Connection, Engine, inspect, text
 from sqlalchemy.exc import ProgrammingError
 
 from shortstop.models import Base
+from shortstop.scratch import alembic_config
 
 MONEY_TABLES = [
     "payment",
