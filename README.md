@@ -2,16 +2,17 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-**Status:** Phases 0 to 2 are done: the setup, the test data, a rules baseline and the agent's tools. There is no agent yet.
+**Status:** Phases 0 to 2 are done. The Phase 3 agent is built and tested with a scripted model. It has not been run with a real model yet.
 
 ## Run it
 
 You need Docker and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make check      # lint, types and tests, the same as CI
-make data       # load the 200 test cases
-make baseline   # score the plain rules on the practice cases
+make check       # lint, types and tests, the same as CI
+make data        # load the 200 test cases
+make baseline    # score the plain rules on the practice cases
+make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
 ```
 
 To import a real run, start BalanceTrail, upload a file and pass its run ID:
@@ -65,6 +66,17 @@ Three plain rules cover fees, late settlements and single refunds. They answer o
 | `calculate` | A sum in whole paise |
 
 Each lookup returns at most 20 rows and says when there are more. The tools connect with the agent's read-only login, and refuse to start with a login that could read the answer key.
+
+## The agent
+
+The agent asks Claude Haiku 5.5 what to look up, runs the lookups, and repeats until it has an answer. LangGraph runs the loop.
+
+- **Limits:** 8 lookups, 60 seconds and 2 US cents per case.
+- **The model never states an amount.** It names causes and cites record IDs. Plain code reads the amounts from those records and checks that they explain the whole difference.
+- **An answer that fails the check becomes `UNKNOWN`.** So does one that cites a record the agent never looked up.
+- **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
+
+To run it from GitHub, add a repository secret called `ANTHROPIC_API_KEY`, then start the **Investigate** workflow from the Actions tab. It only uses practice cases.
 
 ## Things worth knowing
 

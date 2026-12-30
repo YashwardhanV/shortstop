@@ -5,6 +5,7 @@ the separate `answers` schema, which that login cannot open.
 """
 
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -15,11 +16,12 @@ from sqlalchemy import (
     ForeignKey,
     Text,
     UniqueConstraint,
+    func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column
 
-from shortstop.causes import Cause
+from shortstop.causes import Action, Cause
 
 CASE_STATUSES = (
     "AMOUNT_MISMATCH",
@@ -28,6 +30,8 @@ CASE_STATUSES = (
     "MISSING_IN_LEDGER",
     "MISSING_IN_GATEWAY",
 )
+
+KNOWN_CAUSES = tuple(cause for cause in Cause if cause != Cause.UNKNOWN)
 
 
 def one_of(column: str, values: tuple[str, ...]) -> CheckConstraint:
@@ -41,6 +45,7 @@ class Base(MappedAsDataclass, DeclarativeBase, kw_only=True):
         str: Text,
         datetime: DateTime(timezone=True),
         list[str]: ARRAY(Text),
+        dict[str, Any]: JSONB,
     }
 
 
@@ -173,6 +178,70 @@ class MismatchCase(Base):
     )
 
 
+STOP_REASONS = (
+    "answered",
+    "rejected",
+    "no_answer",
+    "out_of_time",
+    "out_of_budget",
+    "model_error",
+)
+
+
+class InvestigationRecord(Base):
+    """One attempt by the agent to explain a case. No findings means UNKNOWN."""
+
+    __tablename__ = "investigation"
+    __table_args__ = (one_of("stop_reason", STOP_REASONS),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("mismatch_case.id"), index=True)
+    model: Mapped[str]
+    prompt_version: Mapped[str]
+    stop_reason: Mapped[str]
+    # Why an answer was rejected, or which error stopped the run.
+    detail: Mapped[str | None]
+    explanation: Mapped[str | None]
+    confidence: Mapped[str | None]
+    tool_calls: Mapped[int]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    # Millionths of a US dollar.
+    cost_microusd: Mapped[int]
+    duration_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
+
+
+class InvestigationFinding(Base):
+    """A cause that passed the checks, with the amount that code worked out."""
+
+    __tablename__ = "investigation_finding"
+    __table_args__ = (one_of("cause", KNOWN_CAUSES), one_of("action", tuple(Action)))
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("investigation.id"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    cause: Mapped[str]
+    action: Mapped[str]
+    amount_paise: Mapped[int]
+    evidence_ids: Mapped[list[str]]
+
+
+class InvestigationStep(Base):
+    """One model reply or tool result, in order, so that a run can be replayed."""
+
+    __tablename__ = "investigation_step"
+    __table_args__ = (one_of("kind", ("model", "tool")),)
+
+    investigation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("investigation.id"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str]
+    content: Mapped[dict[str, Any]]
+
+
 class AnswerKey(Base):
     """The hidden right answer to one test case."""
 
@@ -202,7 +271,7 @@ class AnswerComponent(Base):
 
     __tablename__ = "answer_component"
     __table_args__ = (
-        one_of("cause", tuple(cause for cause in Cause if cause != Cause.UNKNOWN)),
+        one_of("cause", KNOWN_CAUSES),
         {"schema": "answers"},
     )
 

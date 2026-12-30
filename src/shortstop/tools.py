@@ -57,6 +57,8 @@ class Row(BaseModel):
 class CaseRow(Row):
     id: str
     settlement_id: str | None
+    # When the settlement being checked was paid.
+    settled_at: datetime | None
     status: str
     transaction_id: str | None
     account_number: str | None
@@ -144,7 +146,19 @@ class Toolbox:
 
     def get_case(self, case_id: str) -> Result[CaseRow]:
         """The mismatch to explain. A positive difference means money is missing."""
-        return self._find(CaseRow, MismatchCase, MismatchCase.id == valid_id(case_id))
+        settled_at = (
+            select(func.min(SettlementLine.settled_at))
+            .where(SettlementLine.settlement_id == MismatchCase.settlement_id)
+            .scalar_subquery()
+        )
+        columns = [
+            settled_at.label(name)
+            if name == "settled_at"
+            else getattr(MismatchCase, name)
+            for name in CaseRow.model_fields
+        ]
+        query = select(*columns).where(MismatchCase.id == valid_id(case_id))
+        return self._page(CaseRow, query)
 
     def get_payment(self, payment_or_order_id: str) -> Result[PaymentRow]:
         """One payment by its ID, or every payment made for an order."""
@@ -238,6 +252,18 @@ class Toolbox:
             total=total,
             more=total > len(found),
         )
+
+
+# What each tool returns, so that a saved result can be read back.
+RESULT_TYPES: dict[str, type[BaseModel]] = {
+    "get_case": Result[CaseRow],
+    "get_payment": Result[PaymentRow],
+    "list_refunds": Result[RefundRow],
+    "get_settlement_lines": Result[SettlementLineRow],
+    "find_ledger_entries": Result[LedgerEntryRow],
+    "find_similar_references": Result[SimilarReferenceRow],
+    "calculate": Calculation,
+}
 
 
 def valid_id(value: str) -> str:

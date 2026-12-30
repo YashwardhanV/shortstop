@@ -17,26 +17,25 @@ def explain(tools: Toolbox, case_id: str) -> list[Part] | None:
     if case.settlement_id is None:
         return None
     if case.status == "MISSING_IN_GATEWAY":
-        return settled_later(tools, case, case.settlement_id)
+        return settled_later(tools, case)
     if case.status == "AMOUNT_MISMATCH":
         return fee_or_single_refund(tools, case, case.settlement_id)
     return None
 
 
-def settled_later(
-    tools: Toolbox, case: CaseRow, settlement_id: str
-) -> list[Part] | None:
+def settled_later(tools: Toolbox, case: CaseRow) -> list[Part] | None:
     """The payment is missing here because a later settlement paid it."""
     paid = [
         line
         for line in lines_about(tools, case.ledger_transaction_id)
         if line.type == "payment"
     ]
-    checked = tools.get_settlement_lines(settlement_id).rows
-    if len(paid) != 1 or not checked:
+    if len(paid) != 1:
         return None
-    line, checked_at = paid[0], checked[0].settled_at
-    if line.settled_at is None or checked_at is None or line.settled_at <= checked_at:
+    (line,) = paid
+    if line.settled_at is None or case.settled_at is None:
+        return None
+    if line.settled_at <= case.settled_at:
         return None
     return if_exact(case, Part(Cause.SETTLED_LATER, line.credit, [line.id]))
 

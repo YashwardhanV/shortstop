@@ -7,11 +7,12 @@ from collections.abc import Callable
 
 import pytest
 from sqlalchemy.orm import Session
+from worlds import toolbox_for
 
 from shortstop.models import Payment
 from shortstop.rules import explain
 from shortstop.testdata.generator import Outcome, Settlement, World, report
-from shortstop.tools import MAX_ROWS, Toolbox
+from shortstop.tools import MAX_ROWS
 
 type Trap = Callable[[World, Settlement], Outcome]
 
@@ -87,9 +88,5 @@ def test_the_rules_do_not_fall_for(session: Session, trap: Trap) -> None:
     neighbour: Payment = world.pay(now)
     world.settle(neighbour, now)  # So the settlement being checked has a date.
     case = report(world, now, trap(world, now))
-    session.add_all(world.payments)
-    session.flush()
-    session.add_all([*world.refunds, *world.lines, *world.entries, case])
-    session.flush()
 
-    assert explain(Toolbox(session.connection()), case.id) is None
+    assert explain(toolbox_for(session, world, case), case.id) is None
