@@ -6,11 +6,10 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 from test_investigator import practice
 
+from shortstop.answers import LockedCaseError, refuse_locked
 from shortstop.causes import Cause, Part
 from shortstop.investigations import (
-    LockedCaseError,
     pick_practice_cases,
-    refuse_locked,
     replay,
     save,
 )

@@ -1,0 +1,46 @@
+# Scores the rules and the agent with the real model. This spends API credit, so it
+# only ever starts by hand.
+name: Score
+
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: Which cases. Use locked only once per release
+        type: choice
+        options: [practice, locked]
+        default: practice
+      release:
+        description: Release name for the locked cases, like v0.1
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: make data
+      - name: Score
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SPLIT: ${{ inputs.split }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          set -o pipefail
+          uv run shortstop-score "$SPLIT" ${RELEASE:+--release "$RELEASE"} | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save every run, so that paid runs can be replayed for free
+        if: always()
+        run: docker compose exec -T db pg_dump -U shortstop --data-only -t 'investigation*' shortstop > runs.sql
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: scores
+          path: |
+            reports/scores-*.md
+            runs.sql

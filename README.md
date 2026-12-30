@@ -2,7 +2,7 @@
 
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe money movement before it happens. It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
-**Status:** Phases 0 to 2 are done. The Phase 3 agent is built and tested with a scripted model. It has not been run with a real model yet.
+**Status:** Phases 0 to 4 are built. The agent and its scorer are tested with a scripted model, but **no real model has been scored yet**, so there are no results to show.
 
 ## Run it
 
@@ -13,6 +13,7 @@ make check       # lint, types and tests, the same as CI
 make data        # load the 200 test cases
 make baseline    # score the plain rules on the practice cases
 make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
+make score       # compare the rules and the agent on the 60 practice cases (same)
 ```
 
 To import a real run, start BalanceTrail, upload a file and pass its run ID:
@@ -77,6 +78,20 @@ The agent asks Claude Haiku 5.5 what to look up, runs the lookups, and repeats u
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
 
 To run it from GitHub, add a repository secret called `ANTHROPIC_API_KEY`, then start the **Investigate** workflow from the Actions tab. It only uses practice cases.
+
+## Scoring
+
+The scorer compares the rules alone, the agent alone, and the rules with the agent taking what they leave. One agent run per case is enough for all three.
+
+| Measure, on cases that reach the agent | Target |
+|---|---|
+| Right cause | 85% or more |
+| Confident but wrong | 3% or less |
+| Says `UNKNOWN` when it should | 80% or more |
+
+The report gives each score with a likely range, the cost and time per case, and every failure with its reason. Rules that find nothing count as saying `UNKNOWN`, so on this scale the rules alone get 24 of the 60 practice cases right, not 17.
+
+Start the **Score** workflow from the Actions tab. The locked cases need a release name, and are refused once that release's report is in `reports/`. Commit the report straight after a locked run, because that file is what prevents a second one.
 
 ## Things worth knowing
 

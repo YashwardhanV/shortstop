@@ -20,6 +20,7 @@ shortstop-testdata = "shortstop.testdata.load:main"
 shortstop-import = "shortstop.balancetrail:main"
 shortstop-baseline = "shortstop.baseline:main"
 shortstop-investigate = "shortstop.investigations:main"
+shortstop-score = "shortstop.score_run:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]

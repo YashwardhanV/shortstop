@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
+from shortstop.answers import refuse_locked, right_causes
 from shortstop.causes import RIGHT_ACTION, Cause
 from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
@@ -21,7 +22,6 @@ from shortstop.investigator import (
     investigate,
 )
 from shortstop.models import (
-    AnswerComponent,
     AnswerKey,
     InvestigationFinding,
     InvestigationRecord,
@@ -30,10 +30,6 @@ from shortstop.models import (
 from shortstop.money import paise_to_rupees
 from shortstop.rules import explain
 from shortstop.tools import RESULT_TYPES, Toolbox, open_toolbox
-
-
-class LockedCaseError(Exception):
-    pass
 
 
 def save(session: Session, run: Investigation) -> UUID:
@@ -153,14 +149,6 @@ class SavedTools:
 # --- Command line -------------------------------------------------------------------
 
 
-def refuse_locked(session: Session, case_id: str) -> None:
-    split = session.scalar(select(AnswerKey.split).where(AnswerKey.case_id == case_id))
-    if split == "locked":
-        raise LockedCaseError(
-            f"{case_id} is locked for final scoring, so it can't be used for practice"
-        )
-
-
 def pick_practice_cases(session: Session, tools: Toolbox, wanted: int) -> list[str]:
     """Practice cases that the rules can't solve, of as many kinds as possible."""
     turn = func.row_number().over(
@@ -173,16 +161,6 @@ def pick_practice_cases(session: Session, tools: Toolbox, wanted: int) -> list[s
     )
     left = (c for c in session.scalars(in_turns).all() if explain(tools, c) is None)
     return [case_id for _, case_id in zip(range(wanted), left, strict=False)]
-
-
-def right_causes(session: Session, case_id: str) -> set[Cause] | None:
-    """The answer key's causes, or None for a real case that has no answer key."""
-    if session.get(AnswerKey, case_id) is None:
-        return None
-    causes = session.scalars(
-        select(AnswerComponent.cause).where(AnswerComponent.case_id == case_id)
-    )
-    return {Cause(cause) for cause in causes} or {Cause.UNKNOWN}
 
 
 def describe(run: Investigation, expected: set[Cause] | None) -> str:

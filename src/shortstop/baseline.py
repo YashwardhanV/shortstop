@@ -7,9 +7,10 @@ from pathlib import Path
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from shortstop.answers import right_causes
 from shortstop.causes import Cause, Part
 from shortstop.config import Settings
-from shortstop.models import AnswerComponent, AnswerKey
+from shortstop.models import AnswerKey
 from shortstop.rules import explain
 from shortstop.tools import Toolbox, open_toolbox
 
@@ -58,12 +59,8 @@ def score_practice_cases(tools: Toolbox, owner: Session) -> Score:
     score = Score()
     practice = select(AnswerKey).where(AnswerKey.split == "practice")
     for answer in owner.scalars(practice.order_by(AnswerKey.case_id)):
-        causes = owner.scalars(
-            select(AnswerComponent.cause).where(
-                AnswerComponent.case_id == answer.case_id
-            )
-        )
-        expected = {Cause(cause) for cause in causes} or {Cause.UNKNOWN}
+        expected = right_causes(owner, answer.case_id)
+        assert expected is not None
         score.add(Cause(answer.primary_cause), expected, explain(tools, answer.case_id))
     return score
 

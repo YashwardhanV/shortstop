@@ -1,4 +1,4 @@
-.PHONY: check db lint types test migrate data baseline investigate
+.PHONY: check db lint types test migrate data baseline investigate score
 
 # Everything CI runs, in one command. Needs Docker and uv.
 check: db lint types test
@@ -30,3 +30,7 @@ baseline: migrate
 # Let the agent try 10 practice cases the rules can't solve. Needs ANTHROPIC_API_KEY.
 investigate: migrate
 	uv run shortstop-investigate --practice 10
+
+# Compare the rules and the agent on the practice cases. Needs ANTHROPIC_API_KEY.
+score: migrate
+	uv run shortstop-score practice
