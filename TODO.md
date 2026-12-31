@@ -4,16 +4,16 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Delete the Gemini key that was pasted into the chat, and create a new one at aistudio.google.com. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
+- [ ] Delete the Gemini key that was pasted into the chat, at aistudio.google.com. Create a new one only if you want to use the free mode again. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
 
-## Real-model runs, once the key is there
+## Real-model runs
 
-- [ ] Shortstop's four misses: two double charges and two mistyped references, all answered `UNKNOWN`.
-- [ ] `shortstop-attack --model`, over two or three days. Put its table in the README beside the worst case.
-- [ ] Score `locked` once, for the first release, over two days. Commit its report straight away.
+- [ ] Give the two attack tests `--claude-code` as well, and run them with Claude. Put the tables in the README beside the worst case.
+- [ ] Shortstop misses double charges when its 8 lookups run out (4 of its 6 locked misses, and 3 of 4 in practice). Improve that with practice cases or new ones, and never with the locked ones.
+- [ ] Make cases of kinds that practice doesn't have. All 20 kinds of locked case also came up in practice.
 
 ## Phase 6, still open
 
@@ -36,7 +36,7 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] **User:** put the demo online. On share.streamlit.io choose this repository, `main` and `streamlit_app.py`, then set the app to public. It plays the recording, so it needs no secrets.
 - [ ] **User:** record the two-minute video. The script is in `docs/video-script.md`.
 - [ ] When real runs exist, replace the scripted recording with them.
-- [ ] Tag `v1.0` after the locked cases have been scored.
+- [ ] Tag `v1.0`, once the user has put its final score on `main`.
 
 ## Phases 9 to 11. OppsLab, still open
 

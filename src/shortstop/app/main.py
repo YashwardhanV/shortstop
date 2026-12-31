@@ -13,10 +13,10 @@ import streamlit as st
 
 from shortstop.app.demo import DemoStore
 from shortstop.app.results import (
-    dispute_score_reports,
+    SavedScore,
     pieces,
     report,
-    score_reports,
+    saved_scores,
     worst_case_rows,
 )
 from shortstop.app.views import (
@@ -455,32 +455,34 @@ def show_results(store: Store) -> None:
         show_report(report("dispute-attacks.md"))
 
     st.header("Can it find the cause?")
-    scores = score_reports()
+    scores = saved_scores("scores")
     if not scores:
         st.write(
             "**Not measured yet.** No real model has been scored. Until then, this is "
             "what three plain rules manage without any AI, on the 60 practice cases."
         )
-    for path in scores:
-        with st.expander(path.stem, expanded=True):
-            show_report(path.read_text())
+    show_scores(scores)
     with st.expander("The rules that the agent has to beat", expanded=not scores):
         show_report(report("rules-baseline.md"))
 
     st.header("Is its advice on disputes right?")
-    measured = dispute_score_reports()
+    measured = saved_scores("disputes")
     if not measured:
         st.write(
             "**Not measured yet.** No real model has been scored. Until then, this is "
             "what plain rules manage without reading a single message."
         )
-    for path in measured:
-        with st.expander(path.stem, expanded=True):
-            show_report(path.read_text())
+    show_scores(measured)
     with st.expander(
         "The rules that the dispute agent has to beat", expanded=not measured
     ):
         show_report(report("dispute-rules-baseline.md"))
+
+
+def show_scores(scores: list[SavedScore]) -> None:
+    for number, score in enumerate(scores):
+        with st.expander(score.title, expanded=number == 0):
+            show_report(score.text)
 
 
 def show_report(text: str) -> None:

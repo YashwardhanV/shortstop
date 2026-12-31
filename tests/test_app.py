@@ -14,7 +14,7 @@ from test_approvals import held
 
 from shortstop.app.demo import DEMO_FILE, DemoStore
 from shortstop.app.live import LiveStore
-from shortstop.app.results import numbers, pieces, tables
+from shortstop.app.results import numbers, pieces, saved_scores, tables
 from shortstop.app.views import ApprovalView, CaseView, Snapshot, gap, standing
 from shortstop.progress import State
 
@@ -322,3 +322,32 @@ def test_the_chart_uses_the_numbers_in_the_saved_report() -> None:
 
 def test_the_recording_is_plain_data() -> None:
     assert isinstance(json.loads(DEMO_FILE.read_text()), dict)
+
+
+def test_the_final_score_comes_first_and_says_which_model(tmp_path: Path) -> None:
+    def save_report(name: str, cases: str, model: str) -> None:
+        (tmp_path / name).write_text(
+            f"# Scores on the {cases}\n\nModel `{model}` at medium effort.\n"
+        )
+
+    save_report("scores-practice.md", "60 practice cases", "gemini-x")
+    save_report("scores-claude-code-practice.md", "60 practice cases", "claude-x")
+    save_report("scores-claude-code-v1.0.md", "140 locked cases", "claude-x")
+    save_report("disputes-practice.md", "30 practice disputes", "gemini-x")
+
+    shown = saved_scores("scores", tmp_path)
+
+    assert [(score.title, score.final) for score in shown] == [
+        ("Final score: 140 locked cases, claude-x", True),
+        ("60 practice cases, claude-x", False),
+        ("60 practice cases, gemini-x", False),
+    ]
+
+
+@pytest.mark.parametrize("prefix", ["scores", "disputes"])
+def test_the_saved_reports_can_all_be_titled(prefix: str) -> None:
+    shown = saved_scores(prefix)
+
+    assert [score.final for score in shown] == [True, False, False]
+    assert any("gemini" in score.title for score in shown)
+    assert any("run through Claude Code" in score.title for score in shown)

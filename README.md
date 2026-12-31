@@ -59,21 +59,31 @@ To see how a real model does, start the **Attack** workflow from the Actions tab
 
 ## Does it find the right cause?
 
-Yes, on the 60 practice cases, with Gemini 3.5 Flash-Lite on a free key ([the full report](reports/scores-practice.md)):
+Yes. This is the final score, on 140 locked cases that were never used while building it. It was run once, with Claude Haiku 5.5 through Claude Code ([the full report](reports/scores-claude-code-v1.0.md)):
 
-| Measure, on the 43 cases that the rules leave | Score | Target |
+| Measure, on the 102 cases that the rules leave | Score | Target |
 |---|---|---|
-| Right cause | 39 of 43 (91%) | 85% or more |
-| Confident but wrong | 0 of 43 | 3% or less |
-| Says `UNKNOWN` when it should | 7 of 7 | 80% or more |
+| Right cause | **96 of 102 (94%)**, likely 88% to 97% | 85% or more |
+| Confident but wrong | 0 of 102, likely 0% to 4% | 3% or less |
+| Says `UNKNOWN` when it should | 18 of 18 | 80% or more |
 
-Three plain rules without AI explain 17 of the 60 cases. Together with the agent it is 56 of 60. In the 4 it missed, it said `UNKNOWN`, so a person would have looked.
+Together with three plain rules without AI it is **134 of 140**. In the 6 it missed, it named no cause, so a person would have looked.
 
-**The 140 locked cases have not been scored yet.** Practice cases can be used while improving, so only the locked ones give the final number.
+**It also works on a free model.** On the 60 practice cases, free Gemini and Claude do equally well with the same instructions:
+
+| 60 practice cases | Gemini 3.5 Flash-Lite, free key | Claude Haiku 5.5, run through Claude Code |
+|---|---|---|
+| Right cause | 56 of 60 | 56 of 60 |
+| Confident but wrong | 0 | 0 |
+| Meets all three targets | Yes | Yes |
+| Report | [Gemini](reports/scores-practice.md) | [Claude](reports/scores-claude-code-practice.md) |
+
+Gemini has not been scored on the locked cases, because the free limits would stretch that over about two days.
 
 ## Known weaknesses
 
-- **Shortstop's 140 locked cases have not been scored yet,** only its 60 practice cases. OppsLab's final score is on 70 locked disputes.
+- **Shortstop's locked cases are new cases of familiar kinds.** All 20 kinds also came up in practice. So its 96% says little about a kind of mismatch that it has never met.
+- **Double charges are its weak spot:** 4 of its 6 misses. It has 8 lookups, and sometimes uses them up before it checks the second payment.
 - **The dispute agent is weaker on kinds of dispute it hasn't seen:** 71% right instead of 96%. Real disputes will bring new kinds.
 - **No refund has gone through Razorpay's own test mode.** It has only been tried with a stand-in.
 - **The attack test hasn't been run with a real model.** Its results assume the worst.
@@ -96,7 +106,7 @@ make investigate # let the agent try 10 practice cases (needs GEMINI_API_KEY)
 make score       # compare the rules and the agent on the 60 practice cases (same)
 ```
 
-`uv run shortstop-run` takes every new case through the rules, the agent and the guard. Without a key it does the ones that the rules can solve and says how many are left. It never touches the locked cases.
+`uv run shortstop-run` takes every new case through the rules, the agent and the guard, and `uv run oppslab-run` does the same for disputes. Without a key it does the ones that the rules can solve and says how many are left. It never touches the locked cases.
 
 To import a real run, start BalanceTrail, upload a file and pass its run ID:
 
@@ -155,14 +165,18 @@ The agent asks Gemini 3.5 Flash-Lite what to look up, runs the lookups, and repe
 - **An answer that fails the check becomes `UNKNOWN`.** So does one that cites a record the agent never looked up.
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
 
-### Claude on your own subscription
+### Two modes
 
-```bash
-uv run oppslab-score practice --claude-code haiku     # or sonnet, or opus
-uv run shortstop-score practice --claude-code haiku
-```
+| | Free mode, the default | Claude mode |
+|---|---|---|
+| Model | Gemini 3.5 Flash-Lite | Claude Haiku 5.5, or `sonnet` or `opus` |
+| You need | A free `GEMINI_API_KEY` | Claude Code, logged in on your computer |
+| Limits | About 500 requests a day | Your own plan's limits |
+| How to start it | `uv run shortstop-run` | `uv run shortstop-run --claude-code haiku` |
 
-This starts the Claude Code program on your computer with your own login, once per question. Claude gets no tools, no settings and an empty folder, so it can't look up an answer. It stops when 80% of a plan limit is used. It is meant for scoring your own project. If other people are going to use it, Anthropic asks for an API key instead.
+`--claude-code` works the same with `shortstop-investigate`, `shortstop-score`, `oppslab-run` and `oppslab-score`. Claude is never used just because the Gemini key is missing.
+
+The Claude mode starts the Claude Code program with your own login, once per question. Claude gets no tools, no settings and an empty folder, so it can't look up an answer. It stops when 80% of a plan limit is used. It is meant for your own use of your own project. If other people are going to use it, Anthropic asks for an API key instead.
 
 ### The free key
 

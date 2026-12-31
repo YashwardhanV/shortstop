@@ -4,6 +4,17 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Shortstop's final score: 134 of 140, all targets met
+- 140 locked cases, run once as release `v1.0` with Claude Haiku 5.5 through Claude Code, from commit `b9e3bb3`. Nothing was changed during the run.
+- On the 102 cases that the rules leave: 96 right, 0 confidently wrong, and all 18 that can't be explained were answered `UNKNOWN`.
+- 4 of the 6 misses are double charges. In the other two, the proof check rejected the answer.
+- All 20 kinds of case had come up in practice, so this doesn't show how it does on new kinds.
+- Before the run, all 200 cases in the database were compared with freshly made ones. They were the same.
+- Gemini was not scored on the locked cases. The user didn't want to wait days for the free limits.
+
+### The results screen shows both models
+- The final score of each agent comes first and is open. The practice scores of Claude and Gemini are below it, titled with the cases and the model instead of a file name.
+
 ### Two modes, and Shortstop's practice score with Claude
 - Every program with an agent now has a free mode (Gemini, the default) and `--claude-code haiku`. Claude is never used just because a Gemini key is missing.
 - **Shortstop with Claude Haiku: 56 of 60 on practice**, the same as free Gemini, with the same instructions. All three targets are met by both.

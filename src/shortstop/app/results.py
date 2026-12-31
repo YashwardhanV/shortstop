@@ -15,6 +15,13 @@ class WorstCaseRow:
     lost: str
 
 
+@dataclass(frozen=True)
+class SavedScore:
+    title: str
+    final: bool
+    text: str
+
+
 def report(name: str) -> str:
     return (REPORTS / name).read_text()
 
@@ -37,12 +44,18 @@ def pieces(text: str) -> list[str | list[dict[str, str]]]:
     return found
 
 
-def score_reports() -> list[Path]:
-    return sorted(REPORTS.glob("scores-*.md"))
-
-
-def dispute_score_reports() -> list[Path]:
-    return sorted(REPORTS.glob("disputes-*.md"))
+def saved_scores(prefix: str, folder: Path = REPORTS) -> list[SavedScore]:
+    """Every score report of one agent, with the ones on locked cases first."""
+    found = []
+    for path in sorted(folder.glob(f"{prefix}-*.md")):
+        text = path.read_text()
+        cases = re.search(r"^# Scores on the (.+)$", text, flags=re.MULTILINE)
+        model = re.search(r"^Model `(.+?)`", text, flags=re.MULTILINE)
+        assert cases is not None and model is not None, path
+        final = "locked" in cases[1]
+        start = "Final score: " if final else ""
+        found.append(SavedScore(f"{start}{cases[1]}, {model[1]}", final, text))
+    return sorted(found, key=lambda score: not score.final)
 
 
 def tables(text: str) -> list[list[dict[str, str]]]:
