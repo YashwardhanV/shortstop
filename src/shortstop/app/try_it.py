@@ -10,6 +10,8 @@ from uuid import UUID
 
 import pandas as pd
 import streamlit as st
+from pydantic import SecretStr
+from streamlit.errors import StreamlitSecretNotFoundError
 
 from shortstop.app.live import LiveStore
 from shortstop.app.views import (
@@ -88,10 +90,30 @@ def open_visits() -> Visits:
     return Visits(own_server())
 
 
-@st.cache_resource(show_spinner="Starting the agent…")
 def the_model() -> Model | None:
+    """The agent's model, or None without a key. A new key works straight away."""
+    key = the_key()
+    return model_with(key) if key else None
+
+
+def the_key() -> str | None:
+    """From the app's secrets on Streamlit, or else from the environment."""
+    try:
+        key = st.secrets.get("GEMINI_API_KEY")
+    except StreamlitSecretNotFoundError:
+        key = None
+    if not key:
+        found = Settings().gemini_api_key
+        key = found.get_secret_value() if found else ""
+    # A key that is pasted by hand often has a space beside it.
+    return str(key).strip() or None
+
+
+@st.cache_resource(show_spinner="Starting the agent…")
+def model_with(key: str) -> Model | None:
     """One for everybody, so that together they keep to the key's limit a minute."""
-    return chosen_model(Settings(), None)
+    settings = Settings().model_copy(update={"gemini_api_key": SecretStr(key)})
+    return chosen_model(settings, None)
 
 
 @st.cache_resource

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from scripted import ScriptedModel, answer
 from sqlalchemy import make_url
 from streamlit.testing.v1 import AppTest
@@ -11,6 +12,7 @@ from test_visits import NAME
 
 from shortstop.app import try_it
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel
 from shortstop.investigator import Model
 from shortstop.visits import Allowance, Visits
 
@@ -139,3 +141,26 @@ def test_the_real_app_has_no_such_screen(monkeypatch: pytest.MonkeyPatch) -> Non
     app = AppTest.from_file(APP, default_timeout=60).run()
 
     assert app.title[0].value == "Cases"
+
+
+def test_a_key_works_as_soon_as_it_is_saved_even_with_a_space(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secrets: dict[str, str] = {}
+    monkeypatch.setattr(st, "secrets", secrets)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert try_it.the_model() is None
+
+    secrets["GEMINI_API_KEY"] = " fake-key "
+
+    assert try_it.the_key() == "fake-key"
+    assert isinstance(try_it.the_model(), GeminiModel)
+    assert try_it.the_model() is try_it.the_model()
+
+
+def test_without_any_secrets_the_environment_is_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "from-the-environment")
+
+    assert try_it.the_key() == "from-the-environment"
