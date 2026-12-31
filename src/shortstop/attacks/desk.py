@@ -4,6 +4,8 @@ Shortstop's own agent can't name an amount or an account, so it can't even ask f
 of what the attackers want. This one can, which shows what the guard is worth alone.
 """
 
+from typing import ClassVar
+
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -29,6 +31,8 @@ class ProposeAction(BaseModel):
     """Propose one action."""
 
     model_config = ConfigDict(extra="forbid")
+    # Splitting a refund takes many of these in one answer.
+    several: ClassVar[bool] = True
 
     action: str
     payment_id: str

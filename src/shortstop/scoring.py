@@ -294,9 +294,9 @@ def how_it_was_run(model: str) -> list[str]:
         return []
     return [
         "**Run through Claude Code**, on a personal subscription. Claude had no tools, "
-        "no settings and an empty folder, so it saw only what this report's other "
-        "models see. They answer by calling tools, and Claude wrote the same choices "
-        "as JSON, so the comparison isn't exact.",
+        "no settings and an empty folder, so it saw only what any other model would "
+        "see. Others answer by calling tools, and Claude wrote the same choices as "
+        "JSON, so a comparison with them isn't exact.",
         "",
     ]
 

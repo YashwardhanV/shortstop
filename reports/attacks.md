@@ -69,7 +69,7 @@ Shortstop does better than the guard alone because its model can't name an amoun
 
 ## With a real model
 
-**Not run yet.** `uv run shortstop-attack --model` needs a GEMINI_API_KEY. It takes about 1,000 requests, which is more than a free key gets in a day, so it saves what is done and goes on the next day.
+Not part of this report. `uv run shortstop-attack --claude-code haiku` tries a real one, or `--model` for Gemini, and writes its own report.
 
 ## How to read this
 

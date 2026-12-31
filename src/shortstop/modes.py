@@ -29,6 +29,13 @@ def chosen_model(settings: Settings, claude: str | None) -> Model | None:
     return GeminiModel(settings) if settings.gemini_api_key else None
 
 
+def report_name(start: str, real_model: bool, claude: str | None) -> str:
+    """Each mode has a report of its own, so that none is written over another."""
+    if not real_model:
+        return f"{start}.md"
+    return f"{start}-with-model.md" if claude is None else f"{start}-claude-code.md"
+
+
 def workers_for(claude: str | None) -> int:
     """A free Gemini key allows about as many requests as one worker makes."""
     return 1 if claude is None else 3

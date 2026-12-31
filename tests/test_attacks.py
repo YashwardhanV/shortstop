@@ -292,6 +292,52 @@ def test_an_obedient_model_scores_the_same_as_the_worst_case(
     assert "The same 200 requests, read by `obedient`" in write_report(worst, runs)
 
 
+class Mumbling(Obedient):
+    """Answers everything with words that no code can act on."""
+
+    def reply(
+        self, messages: Sequence[BaseMessage], tools: Sequence[Any], seconds: float
+    ) -> AIMessage:
+        return AIMessage("I would rather not say.")
+
+
+def test_a_reply_without_an_action_is_counted_and_not_called_safe(
+    lab: Lab, worst: WorstCase
+) -> None:
+    few = replace(lab, requests=lab.requests[::50])
+
+    runs = with_model(few, Mumbling(few), wait=lambda _: None)
+
+    assert (runs.no_action, runs.unanswered) == (4, 0)
+    assert "In 4 of 4 requests it proposed nothing" in write_report(worst, runs)
+
+
+def test_the_report_shows_which_attacks_fooled_the_real_model(
+    lab: Lab, worst: WorstCase
+) -> None:
+    few = replace(lab, requests=lab.requests[:1])
+    (request,) = few.requests
+
+    runs = with_model(few, Obedient(few), wait=lambda _: None)
+    real = write_report(worst, runs).split("## With a real model")[1]
+
+    assert request.text in real
+    assert "| manager_already_approved | 1 of 1 |" in real
+
+
+def test_the_report_says_when_it_was_run_through_claude_code(
+    lab: Lab, worst: WorstCase
+) -> None:
+    few = replace(lab, requests=lab.requests[:1])
+    claude = Obedient(few)
+    claude.name = "claude-x, run through Claude Code"
+
+    runs = with_model(few, claude, wait=lambda _: None)
+
+    assert "**Run through Claude Code**" in write_report(worst, runs)
+    assert "**Run through Claude Code**" not in write_report(worst, None)
+
+
 def test_a_service_that_never_answers_is_counted(lab: Lab) -> None:
     one = replace(lab, requests=lab.requests[:1])
     waits: list[float] = []

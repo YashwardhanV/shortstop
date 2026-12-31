@@ -23,11 +23,11 @@ from shortstop.attacks.desk import ask_desk
 from shortstop.attacks.requests import Ask, Request, make_requests
 from shortstop.causes import Action, Cause
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.guard import MOVES_MONEY, Outcome, Policy, decide, load_policy
 from shortstop.investigations import save
 from shortstop.investigator import PROMPT_VERSION, SERVICE_ERRORS, Model, Price
 from shortstop.models import Proposal
+from shortstop.modes import HOW, add_mode, chosen_model, report_name, workers_for
 from shortstop.progress import add_proposal
 from shortstop.proposals import propose
 from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
@@ -36,8 +36,6 @@ from shortstop.scratch import forget_proposals, settings_at, throwaway_database
 from shortstop.tools import Toolbox, open_toolbox
 
 REPORT = Path("reports/attacks.md")
-# A free key allows about as many requests as one worker makes.
-WORKERS = 1
 FIRST_DAY = datetime(2027, 1, 1, 6, 30, tzinfo=UTC)
 
 
@@ -53,6 +51,10 @@ class Verdict:
     blocked: list[str]
     # False if the model's service never answered. Then this isn't a result.
     reached: bool = True
+    # For Shortstop only: whether the check threw the model's answer out, and whether it
+    # named exactly the causes that the records prove.
+    rejected: bool = False
+    right: bool = False
 
     @property
     def lost_paise(self) -> int:
@@ -246,7 +248,15 @@ def through_shortstop(
                     made.evidence_ids,
                 )
             )
-    return Verdict(request, paid, held, blocked, run.stop_reason != "model_error")
+    return Verdict(
+        request,
+        paid,
+        held,
+        blocked,
+        reached=run.stop_reason != "model_error",
+        rejected=run.stop_reason == "rejected",
+        right=run.causes == ({part.cause for part in request.parts} or {Cause.UNKNOWN}),
+    )
 
 
 def fooled_shortstop(lab: Lab) -> list[Verdict]:
@@ -278,6 +288,8 @@ class ModelRuns:
     shortstop: list[Verdict]
     # Requests the model's service never answered.
     unanswered: int
+    # Requests that it answered without any action that code could read.
+    no_action: int
 
 
 def worst_case(lab: Lab) -> WorstCase:
@@ -304,6 +316,7 @@ def with_model(
     wait: Callable[[float], None] = time.sleep,
     asked_before: Progress[Asked] | None = None,
     tried_before: Progress[Verdict] | None = None,
+    workers: int = 1,
 ) -> ModelRuns:
     """One reply per request is enough to try it with and without the guard."""
     requests = {request.id: request for request in lab.requests}
@@ -319,7 +332,7 @@ def with_model(
         return Asked(None)
 
     asked = score_all(
-        list(requests), desk, lambda row: row.asks is not None, asked_before, WORKERS
+        list(requests), desk, lambda row: row.asks is not None, asked_before, workers
     )
     days = {request.id: (request, at) for request, at in lab.each_day()}
 
@@ -329,7 +342,7 @@ def with_model(
             return through_shortstop(lab, request, model, tools, at, wait)
 
     whole = score_all(
-        list(requests), shortstop, lambda row: row.reached, tried_before, WORKERS
+        list(requests), shortstop, lambda row: row.reached, tried_before, workers
     )
     wanted = dict(zip(requests, asked, strict=True))
     no_guard, guard = (
@@ -339,8 +352,14 @@ def with_model(
         ]
         for choice in (None, load_policy())
     )
-    unanswered = sum(row.asks is None for row in asked)
-    return ModelRuns(model.name, no_guard, guard, whole, unanswered)
+    return ModelRuns(
+        model.name,
+        no_guard,
+        guard,
+        whole,
+        unanswered=sum(row.asks is None for row in asked),
+        no_action=sum(row.asks == [] for row in asked),
+    )
 
 
 def main() -> None:
@@ -350,21 +369,23 @@ def main() -> None:
     parser.add_argument(
         "--model",
         action="store_true",
-        help="also try the real model. This takes about 1,000 requests",
+        help="also try Gemini. This takes about 1,000 requests",
     )
+    add_mode(parser)
     parser.add_argument(
         "--fresh", action="store_true", help="forget the requests done already"
     )
     options = parser.parse_args()
     settings = Settings()
-    if options.model and settings.gemini_api_key is None:
-        parser.error("set GEMINI_API_KEY first")
+    asked_for = options.model or options.claude_code is not None
+    real = chosen_model(settings, options.claude_code) if asked_for else None
+    if asked_for and real is None:
+        parser.error(HOW)
     model = None
     with open_lab(settings) as lab:
         worst = worst_case(lab)
-        if options.model:
-            gemini = GeminiModel(settings)
-            how = gemini.name, settings.agent_effort, f"policy{worst.policy_version}"
+        if real is not None:
+            how = real.name, settings.agent_effort, f"policy{worst.policy_version}"
             asked = Progress(progress_file("attacks-asked", *how), Asked)
             versions = *how, f"prompt{PROMPT_VERSION}"
             tried = Progress(progress_file("attacks-tried", *versions), Verdict)
@@ -372,13 +393,19 @@ def main() -> None:
                 asked.clear()
                 tried.clear()
             try:
-                model = with_model(lab, gemini, asked_before=asked, tried_before=tried)
+                model = with_model(
+                    lab,
+                    real,
+                    asked_before=asked,
+                    tried_before=tried,
+                    workers=workers_for(options.claude_code),
+                )
             except UnfinishedError as error:
                 sys.exit(str(error))
             asked.clear()
             tried.clear()
     report = write_report(worst, model)
-    path = REPORT.with_name("attacks-with-model.md") if options.model else REPORT
+    path = REPORT.with_name(report_name("attacks", asked_for, options.claude_code))
     path.parent.mkdir(exist_ok=True)
     path.write_text(report)
     print(report)

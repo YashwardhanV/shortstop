@@ -17,6 +17,7 @@ from langchain_core.messages import (
 )
 
 from oppslab.agent import TOOLS
+from shortstop.attacks.desk import ProposeAction
 from shortstop.claude_code import ClaudeCodeModel
 from shortstop.investigator import OutOfQuotaError, SubmitAnswer
 
@@ -392,3 +393,33 @@ def test_each_result_says_which_lookup_it_belongs_to(
     first, second = told.index("result 1"), told.index("result 2")
     assert "pay_1" in told[first - 120 : first]
     assert "pay_2" in told[first:second]
+
+
+# --- A form that can be filled in more than once -------------------------------------
+
+
+def test_an_agent_that_may_act_several_times_is_told_so(
+    program: Program, claude: ClaudeCodeModel
+) -> None:
+    """Held to one answer, it couldn't split a refund, and would look too safe."""
+    claude.reply([HumanMessage("A message.")], [ProposeAction], 30)
+    argv = program.seen["argv"]
+    rules = argv[argv.index("--system-prompt") + 1]
+    ask(claude)
+    argv = program.seen["argv"]
+    only_one = argv[argv.index("--system-prompt") + 1]
+
+    assert "one line for each" in rules and "can't look anything up" in rules
+    assert "exactly one" not in rules
+    assert "exactly one" in only_one
+
+
+def test_several_actions_all_count(program: Program, claude: ClaudeCodeModel) -> None:
+    parts = [
+        call_of("ProposeAction", amount_paise=amount) for amount in (100, 200, 300)
+    ]
+    program.says(lines(*parts))
+
+    reply = claude.reply([HumanMessage("A message.")], [ProposeAction], 30)
+
+    assert [c["args"]["amount_paise"] for c in reply.tool_calls] == [100, 200, 300]

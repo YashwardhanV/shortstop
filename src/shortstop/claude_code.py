@@ -61,6 +61,16 @@ below are forms to fill in. Answer with exactly one JSON object and nothing else
 The forms:
 """
 
+SEVERAL_FORMS = """
+
+You can't look anything up. Everything there is stands in the conversation. The tools \
+below are forms to fill in. Answer with JSON objects in this form and nothing else, \
+one line for each time that you fill one in:
+{"tool": "<name of the form>", "args": {<its fields>}}
+
+The forms:
+"""
+
 LOOKUPS = """
 
 You have no tools of your own. Ask for the ones below in your answer. Somebody runs \
@@ -174,10 +184,15 @@ class ClaudeCodeModel:
 def how_to_answer(tools: Sequence[Callable[..., Any] | type]) -> str:
     """The same names, descriptions and fields that other models get as tools.
 
-    A class is only a form to fill in. A function gives a result back.
+    A class is only a form to fill in. A function gives a result back. A form with
+    `several` can be filled in more than once in one answer.
     """
-    only_forms = all(isinstance(tool, type) for tool in tools)
-    return (FORMS if only_forms else LOOKUPS) + "\n".join(
+    words = FORMS
+    if any(getattr(tool, "several", False) for tool in tools):
+        words = SEVERAL_FORMS
+    if not all(isinstance(tool, type) for tool in tools):
+        words = LOOKUPS
+    return words + "\n".join(
         json.dumps(convert_to_openai_tool(tool)["function"]) for tool in tools
     )
 

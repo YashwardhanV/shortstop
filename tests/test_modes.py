@@ -6,8 +6,10 @@ from collections.abc import Callable
 
 import pytest
 
+import oppslab.attacks
 import oppslab.pipeline
 import oppslab.score_run
+import shortstop.attacks.run
 import shortstop.investigations
 import shortstop.pipeline
 import shortstop.score_run
@@ -66,6 +68,8 @@ def test_only_claude_gets_several_workers() -> None:
         shortstop.score_run.main,
         oppslab.pipeline.main,
         oppslab.score_run.main,
+        shortstop.attacks.run.main,
+        oppslab.attacks.main,
     ],
 )
 def test_every_program_with_an_agent_has_both_modes(
