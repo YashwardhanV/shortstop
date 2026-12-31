@@ -56,7 +56,6 @@ def test_the_demo_includes_an_attack_that_the_check_stopped(
 
 
 def test_the_demo_says_that_no_real_model_took_part(recording: Snapshot) -> None:
-    assert "script" in recording.note
     assert {run.model for run in recording.runs} == {"a script, not a real model"}
 
 
@@ -130,7 +129,16 @@ def test_each_screen_opens_without_a_login_or_a_database(
 
     assert not demo.exception
     assert demo.title[0].value == screen
-    assert any("recording" in box.value for box in demo.info)
+    assert not demo.info
+
+
+@pytest.mark.parametrize("screen", ["Investigation", "Disputes"])
+def test_the_model_s_part_is_marked_as_a_script(demo: AppTest, screen: str) -> None:
+    demo.session_state["screen"] = screen
+
+    demo.run()
+
+    assert any("a script, not a real model" in line.value for line in demo.caption)
 
 
 def test_an_approval_in_the_demo_only_changes_this_visit(demo: AppTest) -> None:

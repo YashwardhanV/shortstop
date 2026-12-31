@@ -58,8 +58,6 @@ MODEL_STEPS = {
 
 
 class LiveStore:
-    note: str | None = None
-
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 

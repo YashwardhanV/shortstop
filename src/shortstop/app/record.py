@@ -38,12 +38,6 @@ from shortstop.testdata.generator import generate
 from shortstop.testdata.load import load
 from shortstop.tools import Toolbox, open_toolbox
 
-NOTE = (
-    "This is a recording. A script played the model's part, so it shows how "
-    "Shortstop works and not how well a real model does. The data is invented, and no "
-    "money moved."
-)
-
 WORDS = {
     Cause.FEE_DEDUCTED: "The gateway kept its fee, and the books don't have it yet.",
     Cause.REFUND_NETTED: "A refund was taken out of this settlement, and the books "
@@ -170,7 +164,6 @@ def record(settings: Settings) -> Snapshot:
         store = LiveStore(engine)
         chosen = set(parts)
         snapshot = Snapshot(
-            note=NOTE,
             cases=[case for case in store.cases() if case.id in chosen],
             runs=[run for case_id in sorted(chosen) for run in store.runs(case_id)],
             waiting=store.waiting(),

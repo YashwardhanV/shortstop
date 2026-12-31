@@ -59,8 +59,6 @@ def run_app() -> None:
         or SCREENS[0]
     )
     st.title(screen)
-    if store.note:
-        st.info(store.note)
     if "said" in st.session_state:
         st.success(st.session_state.pop("said"))
     {

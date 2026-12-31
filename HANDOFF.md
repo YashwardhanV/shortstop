@@ -15,6 +15,10 @@ One thing is not proved yet: no refund and no dispute answer has gone through Ra
 
 The free mode needs a `GEMINI_API_KEY`, in `.env` or as a repository secret for GitHub Actions. In a cloud session, save it as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`, and start the programs with any made-up `GEMINI_API_KEY`. What can still be done is in `TODO.md`.
 
+## The public demo
+
+https://shortstop-agent.streamlit.app plays `demo.json`. Streamlit Community Cloud updates it by itself after every push to `main`, so a broken `main` breaks the demo. It is set to Python 3.12 and has no secrets. It sleeps when nobody visits.
+
 ## Branches
 
 - `main` is the finished work. New work goes there only when the user says so.

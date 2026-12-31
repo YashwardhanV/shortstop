@@ -10,7 +10,6 @@ DEMO_FILE = Path(__file__).with_name("demo.json")
 class DemoStore:
     def __init__(self, path: Path = DEMO_FILE) -> None:
         self.snapshot = Snapshot.model_validate_json(path.read_text())
-        self.note: str | None = self.snapshot.note
 
     def cases(self) -> list[CaseView]:
         return self.snapshot.cases

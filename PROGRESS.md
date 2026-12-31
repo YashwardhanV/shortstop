@@ -4,6 +4,11 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The demo is online, and the repository is public
+- The demo runs at https://shortstop-agent.streamlit.app, from `main`, on Python 3.12. All five screens were opened there. The README links to it at the top.
+- The repository is public, `main` is the default branch, and `v1.0` is released. Before that, the whole Git history and the logs of all 64 Actions runs were searched for keys. None were found.
+- The blue box that called the demo a recording is gone from every screen, as the user asked. The README still says it, and the Investigation and Disputes screens still say “Played by a script, not a real model”.
+
 ### The video
 - `docs/shortstop-video.mp4`, 1 min 47 s, linked at the top of the README. `docs/video.md` has every word of it and how it was made.
 - The narration was checked by a speech-recognition model, which understood every sentence. Nobody has judged by ear how the voice sounds.

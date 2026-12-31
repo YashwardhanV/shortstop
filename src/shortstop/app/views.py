@@ -119,7 +119,6 @@ class ApprovalView(View):
 
 
 class Snapshot(View):
-    note: str
     cases: list[CaseView]
     runs: list[RunView]
     waiting: list[ApprovalView]
@@ -127,9 +126,6 @@ class Snapshot(View):
 
 
 class Store(Protocol):
-    # Shown on every screen. None when everything is live.
-    note: str | None
-
     def cases(self) -> list[CaseView]: ...
 
     def runs(self, case_id: str) -> list[RunView]: ...

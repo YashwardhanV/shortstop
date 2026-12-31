@@ -5,8 +5,6 @@ Finished tasks move to `PROGRESS.md`.
 ## Needs the user
 
 - [ ] For the free mode, create a Gemini key at aistudio.google.com and put it in `.env`.
-- [ ] Add the tag `v1.0`: on GitHub, Releases, “Draft a new release”, tag `v1.0`, target `main`, then publish.
-- [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
 
@@ -34,7 +32,6 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Phase 8. Release, still open
 
-- [ ] **User:** put the demo online. On share.streamlit.io choose this repository, `main` and `streamlit_app.py`, then set the app to public. It plays the recording, so it needs no secrets.
 - [ ] When real runs exist, replace the scripted recording with them.
 
 ## Phases 9 to 11. OppsLab, still open
