@@ -4,11 +4,18 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Version 1.1: 12 lookups, and a licence
+- A case may now take 12 lookups and cost 3 US cents. Before, it was 8 and 2. The money had to grow too: Gemini's dearest case with 8 lookups had already cost 1.94 cents.
+- **59 of 60 on practice with Claude Haiku**, up from 56, and never confidently wrong. All double charges were found. In the one miss, the proof check rejected the answer. This is a single run.
+- The slowest case took 46 of its 60 seconds.
+- Not done: a run with Gemini, a locked score for 1.1, and the attack tests with a real model again. The guard and the proof check are unchanged.
+- The code is under the MIT licence, as the user chose.
+
 ### A second look at “Try it”
 - About 2,400 broken files were thrown at the upload code. One kind crashed the page: a date at the very end of the calendar. It is now refused like any other bad date.
 - When something breaks, a visitor no longer sees the code of the app, only a short message.
 - The Codespaces file asked for Python 3.11 and didn't install Shortstop. It now uses 3.12 and `uv`. It has not been opened in a real Codespace.
-- The double charge in the sample files was tried with Claude Haiku. With 8 lookups it was found 2 times in 4, and with 12 it was found 4 times in 4, using 9 or 10. The limit is still 8, because the published scores were measured with it.
+- The double charge in the sample files was tried with Claude Haiku. With 8 lookups it was found 2 times in 4, and with 12 it was found 4 times in 4, using 9 or 10. Version 1.1 raised the limit.
 
 ### The first run with real Gemini online
 - The two sample files were run on the live app with Gemini 3.5 Flash-Lite. The rules took 3 of the 7 cases. Of the other 4 it named the mistyped ID, and rightly said UNKNOWN for the deduction that nothing explains. It missed the double charge, because its 8 lookups were used up before it looked up the order. The dispute was never finished: Google returned an error halfway.

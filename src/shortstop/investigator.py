@@ -33,7 +33,7 @@ from shortstop.causes import Cause, Part
 from shortstop.proof import NotProvedError, Records, prove
 from shortstop.tools import CaseRow, Result
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 
 # With less time than this left, a reply is unlikely to arrive, so don't ask.
 SHORTEST_REPLY_SECONDS = 5
@@ -132,9 +132,9 @@ class SubmitAnswer(BaseModel):
 
 @dataclass(frozen=True)
 class Limits:
-    tool_calls: int = 8
+    tool_calls: int = 12
     seconds: float = 60
-    cost_microusd: int = 20_000  # Two US cents.
+    cost_microusd: int = 30_000  # Three US cents.
 
 
 class Price:

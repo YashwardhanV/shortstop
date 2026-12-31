@@ -1,8 +1,10 @@
 [project]
 name = "shortstop"
-version = "1.0.0"
+version = "1.1.0"
 description = "A payments agent that explains settlement mismatches and blocks unsafe payments"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",

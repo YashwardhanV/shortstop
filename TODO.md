@@ -4,16 +4,17 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
+- [ ] Run the sample files once on the live demo, to see whether Gemini finds the double charge with 12 lookups.
+- [ ] Tag `v1.1` on GitHub: Releases, “Draft a new release”, target `main`.
 - [ ] Give the Streamlit app a Gemini key of its own, from a new project. Then the two apps no longer share the free requests.
 - [ ] For the free mode, create a Gemini key at aistudio.google.com and put it in `.env`.
-- [ ] Choose a licence. The repository is public and has none, so nobody may reuse the code.
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
 
 ## Real-model runs
 
-- [ ] Shortstop misses double charges when its 8 lookups run out: 4 of its 6 locked misses, and half the tries on the live demo's own sample files. With 12 it found that one every time (4 of 4, Claude Haiku). Raise the limit, score practice again, and release it as v1.1. Never tune with the locked cases.
 - [ ] Let somebody else write new attacks. All 200 and all 20 have been seen by now, also the 30 that were held back.
+- [ ] Make new locked cases for version 1.1. The old 140 were used for 1.0.
 - [ ] Make cases of kinds that practice doesn't have. All 20 kinds of locked case also came up in practice.
 
 ## Phase 6, still open

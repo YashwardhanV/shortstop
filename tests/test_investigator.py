@@ -267,20 +267,20 @@ def test_a_malformed_answer_becomes_unknown(
 # --- Limits -------------------------------------------------------------------------
 
 
-def test_the_ninth_lookup_is_refused_and_the_model_is_told_to_answer(
+def test_the_thirteenth_lookup_is_refused_and_the_model_is_told_to_answer(
     tools: Toolbox, test_cases: Dataset
 ) -> None:
     case = practice(test_cases, "never_settled")
     look = call("list_refunds", payment_id=case.payment_id)
-    model = ScriptedModel(move(*[look] * 5), move(*[look] * 5), answer())
+    model = ScriptedModel(move(*[look] * 7), move(*[look] * 7), answer())
 
     result = investigate(case.id, model, tools)
 
-    assert (result.tool_calls, result.stop_reason) == (8, "answered")
+    assert (result.tool_calls, result.stop_reason) == (12, "answered")
     replies = [m.text for m in model.seen[-1] if isinstance(m, ToolMessage)]
-    assert ["last lookup" in reply for reply in replies].index(True) == 7
+    assert ["last lookup" in reply for reply in replies].index(True) == 11
     assert [reply.startswith("Error: there are no") for reply in replies] == [
-        *[False] * 8,
+        *[False] * 12,
         *[True] * 2,
     ]
 
@@ -289,7 +289,7 @@ def test_the_list_of_tools_never_changes(tools: Toolbox, test_cases: Dataset) ->
     """Claude can refuse a conversation if the tools change part of the way through."""
     case = practice(test_cases, "never_settled")
     look = call("list_refunds", payment_id=case.payment_id)
-    model = ScriptedModel(move(*[look] * 8), answer())
+    model = ScriptedModel(move(*[look] * 12), answer())
 
     investigate(case.id, model, tools)
 
@@ -303,9 +303,9 @@ def test_a_model_that_never_answers_is_stopped(
     case = practice(test_cases, "never_settled")
     look = move(call("list_refunds", payment_id=case.payment_id))
 
-    result = investigate(case.id, ScriptedModel(*[look] * 9), tools)
+    result = investigate(case.id, ScriptedModel(*[look] * 13), tools)
 
-    assert (result.stop_reason, result.tool_calls) == ("no_answer", 8)
+    assert (result.stop_reason, result.tool_calls) == ("no_answer", 12)
 
 
 def test_a_reply_in_plain_text_gets_one_reminder(
@@ -424,3 +424,14 @@ def test_a_bad_api_key_is_an_error_and_not_an_answer(
 def test_a_missing_case_is_an_error(tools: Toolbox) -> None:
     with pytest.raises(LookupError, match="case_missing"):
         investigate("case_missing", ScriptedModel(), tools)
+
+
+def test_there_is_room_to_check_both_halves_of_a_double_charge() -> None:
+    """With 8 lookups the sample files' double charge was missed half the time.
+
+    Gemini's dearest case with 8 cost 1.94 cents, so the money has to grow as well.
+    """
+    limits = Limits()
+
+    assert limits.tool_calls == 12
+    assert limits.cost_microusd == 30_000

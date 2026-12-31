@@ -7,6 +7,7 @@ Where things stand on 2026-12-31.
 Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. OppsLab, its second agent, answers payment disputes. **All 11 phases are built.** Both agents have their final score, with Claude Haiku through Claude Code, and both meet all of their targets:
 
 - **Shortstop: 134 of 140 (96%)**, never confidently wrong. With free Gemini it gets 56 of 60 on practice, and so does Claude.
+- Those scores are from version 1.0, with 8 lookups. **Version 1.1 has 12 lookups and 3 cents for each case**, and prompt version 2. Claude gets 59 of 60 on practice with it. It has no locked score and has not been tried with Gemini.
 - **OppsLab: 62 of 70 (89%)**. With free Gemini it is below its target on practice (24 of 30).
 
 Both attack tests were run with Claude Haiku, Shortstop's twice. Shortstop lost nothing. The agent without a guard was fooled once in 200 tries.

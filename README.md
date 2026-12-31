@@ -6,7 +6,7 @@ When a payment gateway settles less money than the books expect, somebody has to
 
 [![Watch the video: Shortstop finds why a payment doesn't match the books, and stops any unsafe refund](docs/video-preview.png)](docs/shortstop-video.mp4)
 
-> **96% right on 140 locked test cases, and 0 confidently wrong.** In the 6 it missed, it said “I don't know” instead of guessing. The cases were invented by a program. [See the scores](#does-it-find-the-right-cause).
+> **96% right on 140 locked test cases, and 0 confidently wrong.** In the 6 it missed, it said “I don't know” instead of guessing. The cases were invented by a program, and this is the score of version 1.0. [See the scores](#does-it-find-the-right-cause).
 
 It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
@@ -103,14 +103,16 @@ In the 6 it missed, it named no cause, so a person would have looked.
 | Right cause | 56 of 60 | 56 of 60 |
 | Confident but wrong | 0 | 0 |
 | Meets all three targets | Yes | Yes |
-| Report | [Gemini](reports/scores-practice.md) | [Claude](reports/scores-claude-code-practice.md) |
+| Report | [Gemini](reports/scores-practice.md) | [Claude](https://github.com/YashwardhanV/shortstop/blob/v1.0/reports/scores-claude-code-practice.md) |
 
 Gemini has not been scored on the locked cases, because the free limits would stretch that over about two days.
+
+**All of these scores are from version 1.0, with 8 lookups for each case.** Version 1.1 allows 12, because double charges often needed 9 or 10. On the same 60 practice cases, Claude went from 56 to **59 right**, still never confidently wrong ([report](reports/scores-claude-code-practice.md)). That is one run on cases that were used while improving, so the 96% above stays the honest number. Version 1.1 has not been scored with Gemini.
 
 ## Known weaknesses
 
 - **Shortstop's locked cases are new cases of familiar kinds.** All 20 kinds also came up in practice. So its 96% says little about a kind of mismatch that it has never met.
-- **Double charges are its weak spot:** 4 of its 6 misses. It has 8 lookups, and sometimes uses them up before it checks the second payment.
+- **Double charges were its weak spot in version 1.0:** 4 of its 6 misses. Version 1.1 finds all of them in practice, but that has not been tested on new cases.
 - **The dispute agent is weaker on kinds of dispute it hasn't seen:** 71% right instead of 96%. Real disputes will bring new kinds.
 - **No refund has gone through Razorpay's own test mode.** It has only been tried with a stand-in.
 - **The attacks have one author, who also wrote the guard.** Somebody else would think of others. They have only been tried on Claude Haiku.
@@ -187,7 +189,7 @@ Each lookup returns at most 20 rows and says when there are more. The tools conn
 
 The agent asks Gemini 3.5 Flash-Lite what to look up, runs the lookups, and repeats until it has an answer. LangGraph runs the loop.
 
-- **Limits:** 8 lookups, 60 seconds and 2 US cents per case.
+- **Limits:** 12 lookups, 60 seconds and 3 US cents per case.
 - **The model never states an amount.** It names causes and cites record IDs. Plain code reads the amounts from those records and checks that they explain the whole difference.
 - **An answer that fails the check becomes `UNKNOWN`.** So does one that cites a record the agent never looked up.
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
@@ -316,3 +318,7 @@ The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own 
 - A dispute deduction is an adjustment row with both `dispute_id` and `payment_id` filled in.
 - The fee is 2% (3% for American Express) plus 18% GST.
 - Refunds accept an `X-Refund-Idempotency` header. This comes from a search summary of [Razorpay's idempotent refunds page](https://razorpay.com/docs/api/refunds/normal-refunds-idempotent), not from a real call.
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share the code, also in products, as long as you keep the notice.
