@@ -24,7 +24,8 @@ https://shortstop-agent.streamlit.app runs `streamlit_app.py`. Streamlit Communi
 - Its only secret is `GEMINI_API_KEY`, in the app's settings on Streamlit. Without it only the rules run.
 - Its Postgres is started by the app and has no network address. Everything in it is gone when the app restarts, and so are the counts of the daily limit.
 - **Cases** plays `demo.json` until a visitor has files of their own.
-- The three new screens went to `main` on 2026-12-31. Nobody has opened them on Streamlit's host yet.
+- The three new screens went to `main` on 2026-12-31. They were opened there the same day, and Start, Cases, a refund question and Results work. Uploading files was not tried.
+- From a cloud session, open the demo at `https://shortstop-agent.streamlit.app/~/+/`. The plain address first goes through `share.streamlit.io`, which the network may block.
 
 ## Branches
 

@@ -4,6 +4,9 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The new screens are live
+- `main` got the three dark screens. They were opened in a browser on Streamlit's own host: Start, Cases with its 11 rows, a refund question and Results all work, and the font loads. The sample files were not run there.
+
 ### The proof in plain sentences
 - “line_3KKkrfb1LI5m6k: settlement payment, ₹2,928.22 in, ₹0.00 out” is now “₹2,928.22 arrived on 12 October 2026. The payment was ₹2,999.00, less a fee of ₹70.78.”, with the ID below it. Code writes the sentences from the records, and no model is involved.
 - What a customer or a courier typed is in a box of its own, and the full record of a dispute is one click away.
@@ -22,7 +25,7 @@ Newest first. What is left is in `TODO.md`.
 - Checked in a real browser at desktop and phone size, on the recording and with the sample files, without an AI key. That found three things that the tests couldn't: Streamlit's invisible header covered the navigation, a case opened halfway down the page, and the menu covered “Results” on a phone.
 - 15 bugs were planted. The tests caught 11, and 14 after four new ones. The last one changes nothing.
 - Left out: the replay of the steps one by one, and the dark theme.
-- Not done: the video still shows the old screens, and the new ones have not run on Streamlit's own host.
+- Not done: the video still shows the old screens.
 
 ### Version 1.1: 12 lookups, and a licence
 - A case may now take 12 lookups and cost 3 US cents. Before, it was 8 and 2. The money had to grow too: Gemini's dearest case with 8 lookups had already cost 1.94 cents.
