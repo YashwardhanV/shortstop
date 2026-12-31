@@ -4,7 +4,7 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Put `GEMINI_API_KEY` in the secrets of the Streamlit app. Then try the sample files there with the real model.
+- [ ] Give the Streamlit app a Gemini key of its own, from a new project. Then the two apps no longer share the free requests.
 - [ ] For the free mode, create a Gemini key at aistudio.google.com and put it in `.env`.
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.

@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from threading import Lock
 from typing import Any
 
-from langchain_core.exceptions import ModelRateLimitError
+from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -22,6 +22,8 @@ from shortstop.investigator import OutOfQuotaError, Price
 TRIES = 3
 # When Google doesn't say how long to wait.
 A_MINUTE = 60.0
+# When Google itself had an error. It is usually over after a moment.
+A_MOMENT = 5.0
 
 # Google's words for a reply that isn't finished, in the words the agent knows.
 CUT_OFF = {
@@ -88,6 +90,11 @@ class GeminiModel:
                 if attempt == TRIES:
                     raise
                 self.hold_off(asked_to_wait(said))
+                continue
+            except ModelAPIError:
+                if attempt == TRIES:
+                    raise
+                self.hold_off(A_MOMENT * attempt)
                 continue
             ended = CUT_OFF.get(str(reply.response_metadata.get("finish_reason")))
             if ended is not None:

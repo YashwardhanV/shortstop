@@ -321,17 +321,35 @@ def test_a_limit_that_never_ends_is_an_error(
     assert len(google.requests) == 3
 
 
+def broken(status: int) -> tuple[int, dict[str, Any]]:
+    error = {"code": status, "message": "no", "status": "UNAVAILABLE"}
+    return status, {"error": error}
+
+
 @pytest.mark.parametrize("status", [500, 503])
-def test_a_broken_service_is_reported_after_one_attempt(
-    google: FakeGoogle, gemini: GeminiModel, status: int
+def test_an_error_at_google_is_tried_again_after_a_moment(
+    google: FakeGoogle, gemini: GeminiModel, time: Time, status: int
 ) -> None:
-    error = {"error": {"code": status, "message": "no", "status": "UNAVAILABLE"}}
-    google.replies = [(status, error)] * 9
+    google.replies = [broken(status), [LOOKUP]]
+    before = gemini.clock()
+
+    reply = ask(gemini)
+
+    assert reply.tool_calls
+    assert len(google.requests) == 2
+    assert sum(time.waits) >= 5
+    assert gemini.clock() == before
+
+
+def test_a_broken_service_is_reported_after_three_attempts(
+    google: FakeGoogle, gemini: GeminiModel
+) -> None:
+    google.replies = [broken(503)] * 9
 
     with pytest.raises(ModelAPIError):
         ask(gemini)
 
-    assert len(google.requests) == 1
+    assert len(google.requests) == 3
 
 
 def test_a_refused_key_is_an_error_and_is_never_shown(google: FakeGoogle) -> None:
