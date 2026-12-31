@@ -14,15 +14,13 @@ The user will add `ANTHROPIC_API_KEY` later, and then the **Score** workflow can
 ## Branches
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: Phases 0 to 11, with both OppsLab folders side by side. The combined version is only on the working branch until the user says so.
-- `claude/charming-gauss-vyfmvv`: the other session's branch, see below. It is on `main` too.
+- `main`: the same, since 2026-12-31. New work goes there only when the user says so.
+- `claude/charming-gauss-vyfmvv`: the branch of the other OppsLab session. Everything on it is in `main`'s history. Don't build on it.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
-## The other OppsLab folder
+## Where OppsLab came from
 
-Two sessions built a dispute agent at the same time. The user chose to combine them, with `src/oppslab/` as the base. Its disputes, rulebook, plain rules and API examples came from the other one and match it row by row.
-
-`oppslab/` at the top of the repository is that other version. Nothing uses it any more. It stays, with its two workflows (`oppslab.yml` and `oppslab-score.yml`), until the user agrees to delete it. Don't build on it.
+Two sessions built a dispute agent at the same time. The user chose to combine them, with `src/oppslab/` as the base, and then to delete the other one. Its disputes, rulebook, plain rules and API examples live on in `src/oppslab/`. The rest is in Git at commit `d129d87`, in the folder `oppslab/`.
 
 Two of its ideas were left out: giving the model one second try after a failed check, and playing back a saved review.
 

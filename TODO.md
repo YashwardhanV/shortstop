@@ -4,8 +4,6 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Agree to delete the folder `oppslab/` and its two workflows. Everything it had that is still needed is in `src/oppslab/`.
-- [ ] Say when the combined OppsLab may go on `main`.
 - [ ] Later, as the user said: add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.

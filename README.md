@@ -221,8 +221,6 @@ The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own 
 - **What it has to beat:** plain rules get 10 of the 30 practice disputes right and 6 wrong ([table](reports/dispute-rules-baseline.md)). In those 6 the records look settled, and somebody's words say otherwise.
 - **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 
-The folder [`oppslab`](oppslab/README.md) is an earlier, separate version. Its disputes and rulebook have been moved into this one, and it is only kept until its owner agrees to delete it.
-
 ## Things worth knowing
 
 - **Money is whole paise** in an integer. ₹480.00 is `48000`.

@@ -4,6 +4,10 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The other OppsLab folder is gone
+- Deleted `oppslab/` and its two workflows, as the user agreed. They are still in Git at `d129d87`.
+- The combined version is on `main`.
+
 ### The two OppsLabs are one
 - The user chose to keep `src/oppslab/` as the base. The other version's 100 disputes, rulebook, plain rules and API examples were moved into it. All 4,233 rows are the same as in the original, and the plain rules get the same 10 right and 6 wrong.
 - The old check blocked every fight with a piece of proof missing. In the new disputes that would stop fights that are right, so the check now goes by who said what: words only count against the side that wrote them.
