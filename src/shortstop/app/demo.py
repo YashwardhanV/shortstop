@@ -8,6 +8,8 @@ DEMO_FILE = Path(__file__).with_name("demo.json")
 
 
 class DemoStore:
+    sends_money = False
+
     def __init__(self, path: Path = DEMO_FILE) -> None:
         self.snapshot = Snapshot.model_validate_json(path.read_text())
 

@@ -207,14 +207,15 @@ def test_an_investigation_can_be_replayed_step_by_step(demo: AppTest) -> None:
     assert len(demo.expander) == first + 1
 
 
-def test_the_demo_never_loads_what_could_spend_or_pay() -> None:
+def test_the_demo_never_loads_what_could_pay() -> None:
     program = (
         "import sys; sys.path.insert(0, 'src');"
         "from streamlit.testing.v1 import AppTest;"
         "app = AppTest.from_file('streamlit_app.py', default_timeout=20).run();"
         "assert not app.exception;"
-        "print({'shortstop.razorpay', 'shortstop.executor', 'shortstop.gemini',"
-        " 'shortstop.app.live', 'langchain_google_genai'} & set(sys.modules))"
+        "assert 'shortstop.app.try_it' in sys.modules;"
+        "print({'shortstop.razorpay', 'shortstop.executor', 'oppslab.submit'}"
+        " & set(sys.modules))"
     )
 
     found = subprocess.run([sys.executable, "-c", program], capture_output=True)

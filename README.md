@@ -2,7 +2,7 @@
 
 When a payment gateway settles less money than the books expect, somebody has to find out why. Shortstop does that, proposes a fix, and stops any unsafe refund before it happens.
 
-**[Try the live demo](https://shortstop-agent.streamlit.app)**. It plays a recording, needs no login and moves no money.
+**[Try the live demo](https://shortstop-agent.streamlit.app)** on the sample files or your own CSVs. It needs no login and moves no money.
 
 [![Watch the video: Shortstop finds why a payment doesn't match the books, and stops any unsafe refund](docs/video-preview.png)](docs/shortstop-video.mp4)
 
@@ -39,7 +39,11 @@ Open the [live demo](https://shortstop-agent.streamlit.app), or run the same scr
 make demo
 ```
 
-This opens five screens on a recording: the cases, one investigation, the disputes, the approvals and the results. There is no login, and it can't spend credit or reach Razorpay. A script played the model's part in the recording, so it shows how Shortstop works and not how well a real model does.
+**Try it** takes a settlement report and your books as CSV files, or the two sample files. It finds the payments that don't match and runs the real thing on them: the plain rules, the agent, the proof check, the guard and the approvals. Every visitor gets a Postgres database of their own, which is deleted after an hour. You can approve a refund, but nothing is ever sent, because there is no payment key.
+
+The agent needs a `GEMINI_API_KEY`. Without one, or when the day's free requests are used up, only the plain rules run. Leave out real customers' data, because Google may use what a free key sends.
+
+The other screens start with 25 example cases and 7 disputes. Those are a recording in which a script played the model's part, so they show how Shortstop works and not how well a real model does.
 
 ## Can it be tricked?
 

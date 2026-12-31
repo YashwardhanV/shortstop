@@ -4,6 +4,14 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Visitors can try it on their own files
+- A new first screen, “Try it”, takes a settlement report and the books as CSV files, or two sample files. `uploads.py` reads and compares them, and `visits.py` gives each visitor a database of their own, copied from an empty one and deleted after an hour.
+- The cases go through the same code as everywhere else: rules, agent, proof check, guard and approvals. An approval is written in the audit log, and nothing is sent.
+- Limits for the free key: 6 AI cases an upload, 12 a visitor and 60 a day for everybody.
+- The host has no Postgres, so the app brings a small one along (`pixeltable-pgserver`). It lacks `fuzzystrmatch`, so migration `s002` writes `levenshtein` itself where the extension is missing.
+- The Approvals screen no longer says that real money moves when it doesn't.
+- Tested with a scripted model and on the bundled Postgres. **Not yet tried with real Gemini.**
+
 ### The demo is online, and the repository is public
 - The demo runs at https://shortstop-agent.streamlit.app, from `main`, on Python 3.12. All five screens were opened there. The README links to it at the top.
 - The repository is public, `main` is the default branch, and `v1.0` is released. Before that, the whole Git history and the logs of all 64 Actions runs were searched for keys. None were found.

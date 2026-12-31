@@ -1,3 +1,7 @@
+[server]
+# In MB. The files that people try are small.
+maxUploadSize = 1
+
 [browser]
 gatherUsageStats = false
 

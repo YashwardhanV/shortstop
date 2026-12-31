@@ -17,7 +17,12 @@ The free mode needs a `GEMINI_API_KEY`, in `.env` or as a repository secret for 
 
 ## The public demo
 
-https://shortstop-agent.streamlit.app plays `demo.json`. Streamlit Community Cloud updates it by itself after every push to `main`, so a broken `main` breaks the demo. It is set to Python 3.12 and has no secrets. It sleeps when nobody visits.
+https://shortstop-agent.streamlit.app runs `streamlit_app.py`. Streamlit Community Cloud updates it by itself after every push to `main`, so a broken `main` breaks the demo. It is set to Python 3.12 and sleeps when nobody visits.
+
+- **Try it** (`app/try_it.py`) runs the real pipeline on a visitor's CSV files. `uploads.py` reads them, and `visits.py` holds the databases and the limits.
+- Its only secret is `GEMINI_API_KEY`, in the app's settings on Streamlit. Without it only the rules run.
+- Its Postgres is started by the app and has no network address. Everything in it is gone when the app restarts, and so are the counts of the daily limit.
+- The other screens play `demo.json` until a visitor has files of their own.
 
 ## Branches
 

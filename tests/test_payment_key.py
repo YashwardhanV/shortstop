@@ -38,6 +38,8 @@ def test_only_these_programs_use_the_razorpay_code() -> None:
         "shortstop.score_run",
         "shortstop.attacks.run",
         "shortstop.app.live",
+        "shortstop.app.try_it",
+        "shortstop.visits",
         "oppslab.pipeline",
         "oppslab.score_run",
         "oppslab.attacks",

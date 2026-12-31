@@ -42,23 +42,32 @@ from shortstop.app.views import (
 )
 from shortstop.money import in_rupees
 
+TRY_IT = "Try it"
 SCREENS = ["Cases", "Investigation", "Disputes", "Approvals", "Results"]
+YOURS, EXAMPLE = "Your files", "Example cases"
 
 
 def run_app() -> None:
     st.set_page_config(page_title="Shortstop", page_icon="🧾", layout="centered")
-    store = open_store()
+    screens = SCREENS if is_live() else [TRY_IT, *SCREENS]
     # A screen can't be changed once its switch is drawn, so do it before.
     if "go_to" in st.session_state:
         st.session_state["screen"] = st.session_state.pop("go_to")
-    st.session_state.setdefault("screen", SCREENS[0])
+    st.session_state.setdefault("screen", screens[0])
     screen = (
         st.segmented_control(
-            "Screen", SCREENS, key="screen", required=True, label_visibility="collapsed"
+            "Screen", screens, key="screen", required=True, label_visibility="collapsed"
         )
-        or SCREENS[0]
+        or screens[0]
     )
     st.title(screen)
+    if screen == TRY_IT:
+        # Not at the top, because it brings the agent and a database along.
+        from shortstop.app.try_it import show_try_it
+
+        show_try_it()
+        return
+    store = open_store(screen)
     if "said" in st.session_state:
         st.success(st.session_state.pop("said"))
     {
@@ -70,13 +79,36 @@ def run_app() -> None:
     }[screen](store)
 
 
-def open_store() -> Store:
-    """The recording, unless this computer was told to use the real thing."""
-    if os.environ.get("SHORTSTOP_MODE") != "live":
-        return recorded()
-    from shortstop.config import Settings
+def is_live() -> bool:
+    return os.environ.get("SHORTSTOP_MODE") == "live"
 
-    return live(Settings().database_url)
+
+def open_store(screen: str) -> Store:
+    """The recording or the visitor's own files, unless this is the real thing."""
+    if is_live():
+        from shortstop.config import Settings
+
+        return live(Settings().database_url)
+    if "visit" not in st.session_state or screen in ("Disputes", "Results"):
+        return recorded()
+    from shortstop.app.try_it import own_store
+
+    store = own_store()
+    if store is None:
+        st.warning("Your files were deleted after an hour. These are the examples.")
+        return recorded()
+    # A widget's own key is forgotten on screens that don't show it.
+    shown = st.segmented_control(
+        "Showing",
+        [YOURS, EXAMPLE],
+        default=st.session_state.get("showing", YOURS),
+        required=True,
+        label_visibility="collapsed",
+    )
+    if shown != st.session_state.get("showing", YOURS):
+        st.session_state.pop("case_id", None)
+    st.session_state["showing"] = shown
+    return store if shown == YOURS else recorded()
 
 
 @st.cache_resource
@@ -205,6 +237,10 @@ def show_answer(run: RunView) -> None:
     elif run.stop_reason == "answered":
         st.subheader("Unknown")
         st.write("The records don't prove a cause, so a person needs to look.")
+    elif run.stop_reason != "rejected":
+        st.subheader("Unknown")
+        st.warning("The model stopped before it had an answer.")
+        st.code(run.detail or run.stop_reason, language=None, wrap_lines=True)
     else:
         st.subheader("Unknown")
         st.warning("The model's answer was thrown out, because the records disagree.")
@@ -377,7 +413,12 @@ def show_approval(store: Store, view: ApprovalView, handled: set[str]) -> None:
         if view.words:
             st.write(
                 "The bank gets exactly these words and files. Read them closely: code "
-                "can't tell whether a sentence is true. This can't be taken back."
+                "can't tell whether a sentence is true. "
+                + (
+                    "This can't be taken back."
+                    if store.sends_money
+                    else "Nothing is sent here."
+                )
             )
             st.code(view.words, language=None, wrap_lines=True)
             with st.expander(f"The files ({len(view.pictures)})"):
@@ -387,6 +428,9 @@ def show_approval(store: Store, view: ApprovalView, handled: set[str]) -> None:
             st.write(
                 "Real money goes back to the original payment. "
                 "This can't be taken back."
+                if store.sends_money
+                else "In the real app, this sends the money back to the original "
+                "payment. Nothing is sent here."
             )
             st.code(view.destination, language=None)
         else:

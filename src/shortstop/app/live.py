@@ -58,6 +58,8 @@ MODEL_STEPS = {
 
 
 class LiveStore:
+    sends_money = True
+
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 

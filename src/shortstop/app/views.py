@@ -126,6 +126,9 @@ class Snapshot(View):
 
 
 class Store(Protocol):
+    # Whether an approval here can lead to a real refund or a real reply.
+    sends_money: bool
+
     def cases(self) -> list[CaseView]: ...
 
     def runs(self, case_id: str) -> list[RunView]: ...
