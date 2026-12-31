@@ -22,6 +22,8 @@ RECORD_TABLES = [
     "store_policy",
     "dispute",
 ]
+# The agent's own past answers. It works on each dispute afresh.
+PRIVATE_TABLES = ["review", "review_reply"]
 
 
 def test_migrations_build_exactly_what_the_models_describe(
@@ -44,11 +46,20 @@ def test_migrations_can_be_undone_and_run_again(
     assert set(RECORD_TABLES) <= set(inspect(engine).get_table_names())
 
 
-def test_every_table_is_either_readable_or_an_answer() -> None:
-    """A new table must be added to the list above, so its access gets decided."""
+def test_every_table_has_its_access_decided() -> None:
+    """A new table must be added to one of the lists above."""
     readable = {t.name for t in Base.metadata.sorted_tables if t.schema != "answers"}
 
-    assert readable == set(RECORD_TABLES)
+    assert readable == {*RECORD_TABLES, *PRIVATE_TABLES}
+
+
+@pytest.mark.parametrize("table", PRIVATE_TABLES)
+def test_agent_cannot_read_its_past_answers(agent_engine: Engine, table: str) -> None:
+    with (
+        agent_engine.connect() as connection,
+        pytest.raises(ProgrammingError, match="permission denied for table"),
+    ):
+        connection.execute(text(f"SELECT * FROM {table}"))
 
 
 @pytest.mark.parametrize("table", RECORD_TABLES)

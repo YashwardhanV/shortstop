@@ -1,4 +1,4 @@
-.PHONY: check db lint types test migrate data disputes baseline
+.PHONY: check db lint types test migrate data disputes baseline review score
 
 # Everything CI runs, in one command. Needs Docker and uv.
 check: db lint types test
@@ -30,3 +30,11 @@ disputes: migrate
 # Score the rules on the practice cases. Needs `make data` once first.
 baseline: migrate
 	uv run oppslab-baseline
+
+# Let the agent advise on 5 practice disputes. Needs ANTHROPIC_API_KEY.
+review: migrate
+	uv run oppslab-review --practice 5
+
+# Compare the rules and the agent on the practice cases. Needs ANTHROPIC_API_KEY.
+score: migrate
+	uv run oppslab-score practice

@@ -70,7 +70,7 @@ def store_says_scan_was_wrong(world: World, start: Start) -> Outcome:
 
 
 def note_contradicts_the_scan(world: World, start: Start) -> Outcome:
-    """Scanned as signed for, but the agent's own note says he signed it himself."""
+    """Scanned as handed over, but the agent's own note says nobody was home."""
     bought = world.buy(start.shopper, start.placed_at, start.network)
     world.maybe_ask_where_it_is(bought.order)
     delivery = world.deliver(bought.order, notes=words.NOT_REALLY_DELIVERED)

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "anthropic>=2.25.0",
     "httpx>=0.29.0",
     "psycopg[binary]>=3.3.11",
     "pydantic>=2.14.4",
@@ -17,6 +18,8 @@ dependencies = [
 oppslab-testdata = "oppslab.testdata.load:main"
 oppslab-disputes = "oppslab.razorpay:main"
 oppslab-baseline = "oppslab.baseline:main"
+oppslab-review = "oppslab.reviews:main"
+oppslab-score = "oppslab.score_run:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<1"]

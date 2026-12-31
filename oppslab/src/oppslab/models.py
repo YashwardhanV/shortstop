@@ -6,9 +6,18 @@ the separate `answers` schema, which that login cannot open.
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Any
+from uuid import UUID
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column
 
 from oppslab.rulebook import Reason
@@ -24,6 +33,17 @@ COURIER_STATUSES = (
     "DELIVERED",
     "LOST",
     "RETURNED_TO_SENDER",
+)
+
+
+STOP_REASONS = (
+    "answered",
+    "not_started",
+    "rejected",
+    "no_answer",
+    "out_of_time",
+    "out_of_budget",
+    "model_error",
 )
 
 
@@ -50,6 +70,7 @@ class Base(MappedAsDataclass, DeclarativeBase, kw_only=True):
         str: Text,
         datetime: DateTime(timezone=True),
         list[str]: ARRAY(Text),
+        dict[str, Any]: JSONB(none_as_null=True),
     }
 
 
@@ -249,3 +270,53 @@ class DisputeAnswer(Base):
     variant: Mapped[str]
     evidence_ids: Mapped[list[str]]
     missing_proof: Mapped[list[str]]
+
+
+class ReviewRecord(Base):
+    """One attempt by the agent at a dispute. Its own login can't read these."""
+
+    __tablename__ = "review"
+    __table_args__ = (
+        one_of("stop_reason", STOP_REASONS),
+        one_of("recommendation", tuple(Recommendation)),
+        CheckConstraint(
+            "(stop_reason = 'answered') = (recommendation IS NOT NULL)",
+            name="answered_with_a_recommendation",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    dispute_id: Mapped[str] = mapped_column(ForeignKey("dispute.id"), index=True)
+    as_of: Mapped[datetime]
+    model: Mapped[str]
+    prompt_version: Mapped[str]
+    rulebook_version: Mapped[str | None]
+    rule_id: Mapped[str | None]
+    stop_reason: Mapped[str]
+    detail: Mapped[str | None]
+    recommendation: Mapped[str | None]
+    evidence_ids: Mapped[list[str]]
+    missing_proof: Mapped[list[str]]
+    explanation: Mapped[str | None]
+    draft: Mapped[dict[str, Any] | None]
+    draft_problem: Mapped[str | None]
+    corrections: Mapped[int]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    # Millionths of a US dollar.
+    cost_microusd: Mapped[int]
+    duration_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
+
+
+class ReviewReply(Base):
+    """One reply from the model, in order, so that a review can be played back."""
+
+    __tablename__ = "review_reply"
+
+    review_id: Mapped[UUID] = mapped_column(ForeignKey("review.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str]
+    stop_reason: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]

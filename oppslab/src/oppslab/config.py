@@ -1,4 +1,5 @@
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,3 +33,13 @@ class Settings(BaseSettings):
     # Only `oppslab-disputes` needs these. The agent never gets them.
     razorpay_key_id: Annotated[str, AfterValidator(_test_key_only)] | None = None
     razorpay_key_secret: SecretStr = SecretStr("")
+
+    # Only `oppslab-review` and `oppslab-score` need this.
+    anthropic_api_key: SecretStr | None = None
+    # The same model as Shortstop's agent.
+    agent_model: str = "claude-haiku-5-5"
+    agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # Dollars per million tokens, for prompts up to 100,000 tokens. No case file comes
+    # near that. Thinking counts as output.
+    agent_input_price: Decimal = Decimal("0.10")
+    agent_output_price: Decimal = Decimal("0.50")

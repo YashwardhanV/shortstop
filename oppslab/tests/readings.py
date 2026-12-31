@@ -202,6 +202,6 @@ DELIVERY_NOTES: dict[str, bool] = {
     "Delivered": True,
     "Delivered at the address": True,
     "Parcel handed over": True,
-    "Nobody home. Agent signed himself, parcel kept in the van": False,
+    "Nobody home. Agent confirmed it himself, parcel kept in the van": False,
     "Customer not available. Code entered by agent, parcel back at the hub": False,
 }

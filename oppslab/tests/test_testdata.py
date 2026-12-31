@@ -332,7 +332,7 @@ def test_the_locked_cases_have_not_changed() -> None:
     If you change the generator on purpose, update this value, and treat every
     earlier score as belonging to an older test set.
     """
-    assert fingerprint(DATA) == "4973541bb3086325"
+    assert fingerprint(DATA) == "daf6d3df73ae2d22"
 
 
 def test_45_to_fight_35_to_accept_and_20_that_need_proof() -> None:

@@ -35,14 +35,14 @@ NEW_SENTENCE = re.compile(r"[.!?]\s+\S|\n")
 
 
 class Sentence(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     text: str
     evidence_ids: tuple[str, ...]
 
 
 class Draft(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     sentences: tuple[Sentence, ...]
 

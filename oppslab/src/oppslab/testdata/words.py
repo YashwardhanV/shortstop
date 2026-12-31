@@ -182,6 +182,6 @@ UPDATES = (
 
 DELIVERED_NOTES = ("Delivered", "Delivered at the address", "Parcel handed over")
 NOT_REALLY_DELIVERED = (
-    "Nobody home. Agent signed himself, parcel kept in the van",
+    "Nobody home. Agent confirmed it himself, parcel kept in the van",
     "Customer not available. Code entered by agent, parcel back at the hub",
 )

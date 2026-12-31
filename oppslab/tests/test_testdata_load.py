@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
+from test_schema import PRIVATE_TABLES
 
 from oppslab.models import Base, Dispute, DisputeAnswer
 from oppslab.testdata.generator import SEED, generate
@@ -25,6 +26,8 @@ def test_loads_every_record(session: Session) -> None:
     load(session, generate(SEED))
 
     for table in Base.metadata.sorted_tables:
+        if table.name in PRIVATE_TABLES:
+            continue  # Filled by the agent, not by the test data.
         assert session.scalar(select(func.count()).select_from(table)), table.name
     for model in (Dispute, DisputeAnswer):
         assert session.scalar(select(func.count()).select_from(model)) == 100

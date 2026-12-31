@@ -2,7 +2,7 @@
 
 When a customer asks their bank to reverse a payment, the store has to answer with proof before a deadline. OppsLab will gather that proof, say whether to fight or accept, and draft the reply. It lives in the same repository as [Shortstop](../README.md) so that both use one guard.
 
-**Status:** the data and everything that needs no AI are built: a dated rulebook, 100 labelled disputes, the checks around a reply, and plain rules to beat. There is **no agent yet**.
+**Status:** the agent is built and tested with a scripted model, but **no real model has been scored yet**, so there are no results to show. Nothing is sent to Razorpay yet.
 
 ## Run it
 
@@ -12,6 +12,8 @@ You need Docker and [uv](https://docs.astral.sh/uv/). Run these from this folder
 make check     # lint, types and tests, the same as CI
 make data      # load the 100 test disputes
 make baseline  # score the plain rules on the practice cases
+make review    # let the agent advise on 5 practice disputes (needs ANTHROPIC_API_KEY)
+make score     # compare the rules and the agent on the practice cases (same)
 make disputes  # read the disputes in your Razorpay test account (needs a test key)
 ```
 
@@ -45,7 +47,7 @@ The defaults match `docker-compose.yml`. Copy `.env.example` to `.env` to change
 | `NEEDS_PROOF` | 20 | One piece of proof is missing or contradicts another |
 
 - **Real records, not summaries.** Each case is spread over orders, payments, authorisation logs, invoices, refunds, bank lines, courier scans and chats, among 240 earlier orders with nothing wrong.
-- **Reading decides most of them.** 57 of the 100 cases get another answer if the chats and courier notes are ignored. A scan says "signed for" and its note says the agent signed it himself. A customer complains, then finds the parcel. A thief explains the new phone just as a real customer would.
+- **Reading decides most of them.** 57 of the 100 cases get another answer if the chats and courier notes are ignored. A scan says the parcel was handed over, and its note says nobody was home. A customer complains, then finds the parcel. A thief explains the new phone just as a real customer would.
 - **The deciding message is buried.** Half the chats have 7 messages or more, with small talk in between and some of it in Hinglish.
 - **Some kinds are saved for the end.** Practice shows 30 kinds of case. The locked set has 12 more, so learning the practice cases by heart won't be enough.
 - **Checked twice.** The tests judge all 100 cases again from the records, without the generator's code. What each message means comes from [a table made by hand](tests/readings.py), and an unlisted message fails the tests.
@@ -70,6 +72,24 @@ It can't judge meaning. "The customer was rude" passes if it cites any real reco
 Plain rules answer only when structured records settle a case, and never read a chat. On the 30 practice cases they got **10 right and 6 wrong, and left 14 for the agent** ([full table](reports/rules-baseline.md)).
 
 The 6 mistakes are all cases where the records look settled and somebody's words say otherwise. An agent has to get those right too, not only the ones the rules leave.
+
+## The agent
+
+A fixed set of steps, not an open-ended loop. The model, Claude Haiku 5.5, is asked at most two questions:
+
+1. Code checks the deadline, picks the rule and lists the missing proof. If it stops here, the model is never asked.
+2. **The model reads the whole case** and says `FIGHT`, `ACCEPT` or `NEEDS_PROOF`, with the records that decide it.
+3. Code checks that every cited record belongs to the case, and that missing proof is a kind the rule asks for.
+4. Only for `FIGHT`, **the model writes the reply**, and the draft check above goes over it.
+
+- **One second chance.** An answer that fails a check goes back once with the reasons. After that, a decision doesn't count, and a draft is thrown away while the advice stays.
+- **Limits:** 60 seconds and 2 US cents per dispute.
+- **Every reply is saved,** so a review can be played back without the model. The agent's login can't read past reviews.
+- **The explanation is the model's own words.** Nobody has checked it, unlike the draft.
+
+To score it from GitHub, add a repository secret called `ANTHROPIC_API_KEY`, then start the **OppsLab score** workflow from the Actions tab. The locked cases can be scored once per release.
+
+**A limit of the score:** the cases, the right answers and the instructions to the model all have the same author. The instructions say how to weigh a record without describing any case, but real disputes will be harder.
 
 ## Razorpay's test disputes
 
