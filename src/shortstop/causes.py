@@ -26,6 +26,9 @@ class Action(StrEnum):
     LINK_RECORDS = "LINK_RECORDS"
     CORRECT_LEDGER = "CORRECT_LEDGER"
     SEND_TO_PERSON = "SEND_TO_PERSON"
+    # The two answers to a payment dispute, from OppsLab.
+    SUBMIT_REPLY = "SUBMIT_REPLY"
+    ACCEPT_DISPUTE = "ACCEPT_DISPUTE"
 
 
 RIGHT_ACTION = {

@@ -94,6 +94,56 @@ class Razorpay:
             raise UnclearError("the list of disputes can't be trusted to be complete")
         return items
 
+    def dispute_status(self, dispute_id: str) -> str:
+        return self.read_dispute(
+            self.call("GET", f"/v1/disputes/{dispute_id}"), dispute_id
+        )
+
+    def accept_dispute(self, dispute_id: str) -> str:
+        """Give the money back. There is no way to undo this."""
+        body = self.call("POST", f"/v1/disputes/{dispute_id}/accept", json={})
+        return self.read_dispute(body, dispute_id)
+
+    def contest_dispute(
+        self,
+        dispute_id: str,
+        amount_paise: int,
+        summary: str,
+        documents: dict[str, object],
+        *,
+        submit: bool,
+    ) -> str:
+        """Save a draft, which can still be changed, or submit it, which is final."""
+        body = self.call(
+            "PATCH",
+            f"/v1/disputes/{dispute_id}/contest",
+            json={
+                "amount": amount_paise,
+                "summary": summary,
+                **documents,
+                "action": "submit" if submit else "draft",
+            },
+        )
+        return self.read_dispute(body, dispute_id)
+
+    def upload(self, name: str, image: bytes) -> str:
+        """Returns Razorpay's ID for the file."""
+        body = self.call(
+            "POST",
+            "/v1/documents",
+            data={"purpose": "dispute_evidence"},
+            files={"file": (name, image, "image/png")},
+        )
+        if not isinstance(body.get("id"), str):
+            raise UnclearError("the uploaded file got no ID")
+        return str(body["id"])
+
+    @staticmethod
+    def read_dispute(body: dict[str, object], dispute_id: str) -> str:
+        if body.get("id") != dispute_id or not isinstance(body.get("status"), str):
+            raise UnclearError("the answer was about a different dispute")
+        return str(body["status"])
+
     def call(self, method: str, path: str, **options: object) -> dict[str, object]:
         try:
             response = self.http.request(method, path, **options)  # type: ignore[arg-type]

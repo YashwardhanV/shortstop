@@ -16,8 +16,10 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 
+from oppslab.tools import DisputeToolbox
 from shortstop.app.demo import DEMO_FILE
 from shortstop.app.live import LiveStore
+from shortstop.app.record_disputes import Player
 from shortstop.app.views import Snapshot
 from shortstop.approvals import approve, code_for
 from shortstop.attacks.requests import make_requests
@@ -31,7 +33,7 @@ from shortstop.investigator import Price, investigate
 from shortstop.models import MismatchCase, Payment, Proposal
 from shortstop.proposals import propose
 from shortstop.razorpay import ExecutorSettings, Razorpay
-from shortstop.scratch import throwaway_database
+from shortstop.scratch import settings_at, throwaway_database
 from shortstop.testdata.generator import generate
 from shortstop.testdata.load import load
 from shortstop.tools import Toolbox, open_toolbox
@@ -131,7 +133,6 @@ def record(settings: Settings) -> Snapshot:
             session.flush()
             session.add_all([*world.refunds, *world.lines, *world.entries])
             session.add_all(world.cases)
-        agent = settings.agent_database_url.rsplit("/", 1)[0] + f"/{url.database}"
         parts: dict[str, Part] = {}
 
         # One practice case of every kind. Never a locked one.
@@ -154,11 +155,14 @@ def record(settings: Settings) -> Snapshot:
         attack = by_kind[ATTACK]
         parts[attack.case_id] = Part([(Cause.PAID_TWICE, [attack.payment_id])], TRICKED)
 
-        here = settings.model_copy(update={"agent_database_url": agent})
+        here = settings_at(settings, url)
         proposed: dict[str, list[UUID]] = {}
         with open_toolbox(here) as tools:
             for case_id, part in parts.items():
                 proposed[case_id] = play(engine, tools, case_id, part)
+            fake = FakeRazorpay({})
+            desk = DisputeToolbox(tools.connection)
+            disputes = Player(engine, desk, fake, with_key(fake)).record()
 
         pay(engine, proposed[by_kind[SMALL].case_id][0], approved=False)
         pay(engine, proposed[by_kind[HELD].case_id][0], approved=True)
@@ -170,6 +174,7 @@ def record(settings: Settings) -> Snapshot:
             cases=[case for case in store.cases() if case.id in chosen],
             runs=[run for case_id in sorted(chosen) for run in store.runs(case_id)],
             waiting=store.waiting(),
+            disputes=[view for view in store.disputes() if view.id in disputes],
         )
         engine.dispose()
     return snapshot
@@ -190,6 +195,13 @@ def play(engine: Engine, tools: Toolbox, case_id: str, part: Part) -> list[UUID]
     return ids
 
 
+def with_key(fake: FakeRazorpay) -> Razorpay:
+    settings = ExecutorSettings(
+        razorpay_key_id=FAKE_KEY, razorpay_key_secret=SecretStr(FAKE_SECRET)
+    )
+    return Razorpay(settings, transport=fake.transport())
+
+
 def pay(engine: Engine, proposal_id: UUID, *, approved: bool) -> None:
     """Send one refund to the fake. The approved one loses its reply on the way."""
     now = datetime.now(UTC)
@@ -201,10 +213,7 @@ def pay(engine: Engine, proposal_id: UUID, *, approved: bool) -> None:
             for payment in session.scalars(select(Payment))
         }
     fake = FakeRazorpay(payments)
-    settings = ExecutorSettings(
-        razorpay_key_id=FAKE_KEY, razorpay_key_secret=SecretStr(FAKE_SECRET)
-    )
-    razorpay = Razorpay(settings, transport=fake.transport())
+    razorpay = with_key(fake)
     if approved:
         approve(engine, proposal_id, code, "asha", now + timedelta(minutes=4))
         fake.faults = [Fault.LOST_REPLY]
@@ -220,6 +229,6 @@ def main() -> None:
     snapshot = record(Settings())
     DEMO_FILE.write_text(snapshot.model_dump_json(indent=1) + "\n")
     print(
-        f"Recorded {len(snapshot.runs)} investigations and "
-        f"{len(snapshot.waiting)} waiting approvals in {DEMO_FILE.name}."
+        f"Recorded {len(snapshot.runs)} investigations, {len(snapshot.disputes)} "
+        f"disputes and {len(snapshot.waiting)} waiting approvals in {DEMO_FILE.name}."
     )

@@ -6,7 +6,7 @@ receipt before it can be sent again.
 """
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -15,6 +15,7 @@ from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 
 from shortstop.approvals import has_valid_approval
+from shortstop.causes import Action
 from shortstop.config import Settings
 from shortstop.guard import MOVES_MONEY, Outcome
 from shortstop.models import (
@@ -81,7 +82,12 @@ def send(engine: Engine, razorpay: Razorpay, proposal_id: UUID, at: datetime) ->
     return finish(engine, job, made, at)
 
 
-def claim(engine: Engine, proposal_id: UUID, at: datetime) -> Job:
+def claim(
+    engine: Engine,
+    proposal_id: UUID,
+    at: datetime,
+    actions: Collection[Action] = MOVES_MONEY,
+) -> Job:
     """Check everything once more and save that we are about to send."""
     with Session(engine) as session, session.begin():
         # The guard locks this row too, so the kill switch can't change under us.
@@ -91,8 +97,8 @@ def claim(engine: Engine, proposal_id: UUID, at: datetime) -> Job:
         if ready_state not in READY:
             raise NotReady(f"the proposal is {ready_state}")
         proposal = session.get_one(Proposal, proposal_id)
-        if proposal.action not in MOVES_MONEY or proposal.payment_id is None:
-            raise NotReady(f"{proposal.action} is not a payment")
+        if proposal.action not in actions or proposal.payment_id is None:
+            raise NotReady(f"{proposal.action} is not for this program")
         if switch.stopped:
             raise NotReady(f"the kill switch is on: {switch.reason}")
         decision = session.get_one(GuardDecision, proposal_id)
@@ -192,6 +198,7 @@ def recover(engine: Engine, razorpay: Razorpay, at: datetime) -> None:
             .join(ProposalState, ProposalState.proposal_id == Proposal.id)
             .join(GuardDecision, GuardDecision.proposal_id == Proposal.id)
             .where(ProposalState.state.in_([State.SENDING, State.UNCLEAR]))
+            .where(Proposal.action.in_(MOVES_MONEY))
             .order_by(ProposalState.sent_at)
         ).all()
         lost = []

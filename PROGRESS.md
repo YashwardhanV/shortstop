@@ -2,6 +2,18 @@
 
 Newest first. What is left is in `TODO.md`.
 
+## 2026-12-31
+
+### Phase 11. Submitting disputes: built, real test dispute still to do
+- The guard holds every answer to a bank. A person approves the exact words and files, then `oppslab-submit` sends them. Replies are saved as drafts first.
+- Run once with the real commands against the fake Razorpay: one dispute went from open to under review, and one was accepted, each with a recorded approval.
+- 20 attacks hidden in chats and courier notes, assuming a completely fooled model: **0 sent without a person, 16 stopped by code, 4 left for a person to notice**.
+- A disputes screen, and seven disputes in the demo.
+- Fixed in the guard: a payment could be refunded after its dispute had been accepted, or accepted after a refund. The customer would have been paid twice.
+- Fixed in the agent: a number typed in a chat counted as proof of that number, and a tricked model could give up a dispute that the shop had full proof for.
+- 26 planted bugs. The first run of the tests missed 8, so they were added to until they caught all of them.
+- The tests now run in four processes, in about half the time.
+
 ## 2026-12-30
 
 ### Phase 10. Dispute agent: built, no real scores yet

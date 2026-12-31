@@ -70,17 +70,47 @@ class RunView(View):
     proposals: list[ProposalView]
 
 
+class DisputeRunView(View):
+    model: str
+    # What to do after code has had its say, and what the model said before that.
+    choice: str | None
+    model_choice: str | None
+    stop_reason: str
+    detail: str | None
+    why: str | None
+    missing: list[str]
+    reply: str | None
+    evidence: list[str]
+    steps: list[StepView]
+    proposals: list[ProposalView]
+
+
+class DisputeView(View):
+    id: str
+    complaint: str | None
+    amount_paise: int
+    raised: str
+    answer_by: str
+    status: str
+    # The newest. None until the agent has looked at it.
+    run: DisputeRunView | None
+
+
 class ApprovalView(View):
     proposal_id: str
-    case_id: str
+    # The case or the dispute that it is about.
+    subject: str
     action: str
     amount_paise: int
     payment_id: str | None
     destination: str | None
     guard_reason: str
-    case_reason: str
+    reason: str
     evidence: list[str]
     explanation: str | None
+    # The exact reply to a bank, and its files as PNGs in base64.
+    words: str | None
+    pictures: list[str]
     # A hash of the exact action, so that approving sends back what was shown.
     code: str
 
@@ -90,6 +120,7 @@ class Snapshot(View):
     cases: list[CaseView]
     runs: list[RunView]
     waiting: list[ApprovalView]
+    disputes: list[DisputeView]
 
 
 class Store(Protocol):
@@ -101,6 +132,10 @@ class Store(Protocol):
     def runs(self, case_id: str) -> list[RunView]: ...
 
     def waiting(self) -> list[ApprovalView]: ...
+
+    def disputes(self) -> list[DisputeView]:
+        """Those that the agent has looked at come first."""
+        ...
 
     def approve(self, view: ApprovalView) -> str:
         """Approve exactly what `view` showed. Returns what to tell the person."""
@@ -136,6 +171,8 @@ ACTIONS = {
     "LINK_RECORDS": "Link the records",
     "CORRECT_LEDGER": "Correct the books",
     "SEND_TO_PERSON": "Ask a person",
+    "SUBMIT_REPLY": "Fight the dispute",
+    "ACCEPT_DISPUTE": "Accept the dispute",
 }
 
 STATES = {
@@ -146,10 +183,48 @@ STATES = {
     "approved": "Approved",
     "rejected": "Rejected",
     "sending": "Being sent",
-    "done": "Refund sent",
-    "failed": "Refund failed",
+    "done": "Sent",
+    "failed": "Failed",
     "unclear": "Unclear, being checked",
 }
+
+
+COMPLAINTS = {
+    "GOODS_NOT_RECEIVED": "Goods not received",
+    "REFUND_NOT_PROCESSED": "Refund not processed",
+    "CHARGED_TWICE": "Charged twice",
+    "NOT_RECOGNISED": "Payment not recognised",
+}
+
+CHOICES = {
+    "FIGHT": "Fight it",
+    "ACCEPT": "Accept it",
+    "MORE_PROOF": "Find more proof",
+}
+
+PROOF = {
+    "delivery": "a delivery record",
+    "chat": "a chat",
+    "policy": "the refund policy",
+    "refund": "a refund record",
+    "bank": "a bank entry",
+    "authorisation": "a login record",
+    "invoice": "an invoice",
+    "payment_receipt": "the payment receipt",
+}
+
+DISPUTE_STATUSES = {
+    "open": "Not answered yet",
+    "under_review": "The bank is looking at it",
+    "lost": "Given back to the customer",
+    "won": "The bank decided for the merchant",
+    "closed": "Closed",
+}
+
+
+def dispute_name(dispute: DisputeView) -> str:
+    complaint = COMPLAINTS.get(dispute.complaint or "", "No reason given")
+    return f"{complaint}: {in_rupees(dispute.amount_paise)}"
 
 
 def cause_names(causes: list[str] | None) -> str:

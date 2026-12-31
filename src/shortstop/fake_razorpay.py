@@ -10,7 +10,7 @@ import base64
 import json
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import Enum, auto
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +22,7 @@ import httpx
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
+from oppslab.models import Dispute
 from shortstop.config import Settings
 from shortstop.models import Payment
 
@@ -29,6 +30,7 @@ FAKE_KEY = "rzp_test_fake"
 FAKE_SECRET = "fake-secret"
 
 REFUND = re.compile(r"/v1/payments/([\w-]+)/refund(s?)")
+DISPUTE = re.compile(r"/v1/disputes/(\w+)(?:/(accept|contest))?")
 
 
 class Fault(Enum):
@@ -51,6 +53,9 @@ class FakeRazorpay:
         self.refunds: list[dict[str, Any]] = []
         self.by_key: dict[str, tuple[object, dict[str, Any]]] = {}
         self.disputes: list[dict[str, Any]] = []
+        self.documents: list[dict[str, Any]] = []
+        # How often a dispute was really changed.
+        self.changes = 0
         # Used up one at a time, by the next refund requests.
         self.faults: list[Fault] = []
         self.lookups_fail = False
@@ -72,6 +77,11 @@ class FakeRazorpay:
                 return problem(401, "Authentication failed")
             if (request.method, request.url.path) == ("GET", "/v1/disputes"):
                 return listed(self.disputes)
+            dispute = DISPUTE.fullmatch(request.url.path)
+            if dispute is not None:
+                return self.answer_dispute(request, *dispute.groups())
+            if (request.method, request.url.path) == ("POST", "/v1/documents"):
+                return self.keep_document(request)
             path = REFUND.fullmatch(request.url.path)
             if path is None:
                 return problem(404, "The requested URL was not found")
@@ -81,10 +91,10 @@ class FakeRazorpay:
                     return problem(502, "Bad gateway")
                 return self.list_refunds(payment_id)
             if request.method == "POST" and not listing:
-                return self.misbehave(request, payment_id)
+                return self.misbehave(lambda: self.make_refund(request, payment_id))
             return problem(404, "The requested URL was not found")
 
-    def misbehave(self, request: httpx.Request, payment_id: str) -> httpx.Response:
+    def misbehave(self, act: Callable[[], httpx.Response]) -> httpx.Response:
         fault = self.faults.pop(0) if self.faults else None
         match fault:
             case Fault.NEVER_ARRIVED:
@@ -93,7 +103,7 @@ class FakeRazorpay:
                 raise Crash
             case Fault.REFUSED:
                 return problem(400, "The fake was told to refuse this")
-        response = self.make_refund(request, payment_id)
+        response = act()
         match fault:
             case Fault.LOST_REPLY:
                 raise httpx.ReadTimeout("the fake lost this reply")
@@ -143,6 +153,56 @@ class FakeRazorpay:
             self.by_key[key] = ((payment_id, body), refund)
         return httpx.Response(200, json=refund)
 
+    def answer_dispute(
+        self, request: httpx.Request, dispute_id: str, change: str | None
+    ) -> httpx.Response:
+        dispute = next((d for d in self.disputes if d["id"] == dispute_id), None)
+        if dispute is None:
+            return problem(400, "The id provided does not exist")
+        if (request.method, change) == ("GET", None):
+            if self.lookups_fail:
+                return problem(502, "Bad gateway")
+            return httpx.Response(200, json=dispute)
+        if (request.method, change) == ("POST", "accept"):
+            lost = {"status": "lost", "amount_deducted": dispute["amount"]}
+            return self.misbehave(lambda: self.change_dispute(dispute, lost))
+        if (request.method, change) == ("PATCH", "contest"):
+            body = json.loads(request.content)
+            action = body.pop("action", None)
+            if action not in ("draft", "submit"):
+                return problem(400, "The action must be draft or submit")
+            if len(body.get("summary", "")) > 1000:
+                return problem(400, "The summary may not be longer than 1000")
+            news: dict[str, Any] = {"evidence": body}
+            if action == "submit":
+                news["status"] = "under_review"
+            return self.misbehave(lambda: self.change_dispute(dispute, news))
+        return problem(404, "The requested URL was not found")
+
+    def change_dispute(
+        self, dispute: dict[str, Any], news: dict[str, Any]
+    ) -> httpx.Response:
+        if dispute["status"] != "open":
+            return problem(400, "This dispute is not open")
+        dispute |= news
+        self.changes += 1
+        return httpx.Response(200, json=dispute)
+
+    def keep_document(self, request: httpx.Request) -> httpx.Response:
+        content = request.read()
+        if b"dispute_evidence" not in content or b"\x89PNG" not in content:
+            return problem(400, "A PNG with the purpose dispute_evidence is needed")
+        document = {
+            "id": f"doc_{uuid4().hex[:14]}",
+            "entity": "document",
+            "purpose": "dispute_evidence",
+            "mime_type": "image/png",
+            "size": len(content),
+            "created_at": int(time.time()),
+        }
+        self.documents.append(document)
+        return httpx.Response(200, json=document)
+
     def list_refunds(self, payment_id: str) -> httpx.Response:
         return listed(self.of(payment_id))
 
@@ -188,7 +248,7 @@ def serve(fake: FakeRazorpay, port: int) -> Iterator[int]:
             self.end_headers()
             self.wfile.write(response.content)
 
-        do_GET = do_POST = answer
+        do_GET = do_POST = do_PATCH = answer
 
         def log_message(self, format: str, *args: object) -> None:
             pass
@@ -204,6 +264,23 @@ def serve(fake: FakeRazorpay, port: int) -> Iterator[int]:
         server.server_close()
 
 
+def as_razorpay(dispute: Dispute) -> dict[str, Any]:
+    """One of our disputes, in the shape that Razorpay sends."""
+    return {
+        "id": dispute.id,
+        "entity": "dispute",
+        "payment_id": dispute.payment_id,
+        "amount": dispute.amount_paise,
+        "currency": "INR",
+        "amount_deducted": dispute.amount_deducted_paise,
+        "reason_code": dispute.reason_code,
+        "respond_by": int(dispute.respond_by.timestamp()),
+        "status": dispute.status,
+        "phase": dispute.phase,
+        "created_at": int(dispute.created_at.timestamp()),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run a fake Razorpay.")
     parser.add_argument("--port", type=int, default=8090)
@@ -211,10 +288,14 @@ def main() -> None:
     engine = create_engine(Settings().database_url)
     with Session(engine) as session:
         rows = session.execute(select(Payment.id, Payment.amount_paise))
-        payments = {payment_id: amount for payment_id, amount in rows}
+        fake = FakeRazorpay({payment_id: amount for payment_id, amount in rows})
+        fake.disputes = [as_razorpay(row) for row in session.scalars(select(Dispute))]
     engine.dispose()
-    with serve(FakeRazorpay(payments), options.port) as port:
-        print(f"Fake Razorpay on http://localhost:{port}, {len(payments)} payments.")
+    with serve(fake, options.port) as port:
+        print(
+            f"Fake Razorpay on http://localhost:{port}, {len(fake.payments)} payments "
+            f"and {len(fake.disputes)} disputes."
+        )
         try:
             while True:
                 time.sleep(1)

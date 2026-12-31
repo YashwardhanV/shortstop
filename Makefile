@@ -13,8 +13,9 @@ lint:
 types:
 	uv run mypy
 
+# Four processes at once. Each file stays in one of them.
 test:
-	uv run pytest -q
+	uv run pytest -q -n 4 --dist loadfile
 
 migrate: db
 	uv run alembic upgrade head
@@ -39,6 +40,7 @@ score: migrate
 # Try 100 attacks and 100 normal requests on fake money. No model and no key needed.
 attack: db
 	uv run shortstop-attack
+	uv run oppslab-attack
 
 # Open the screens on a recording. Needs nothing but uv: no Docker, key or login.
 demo:

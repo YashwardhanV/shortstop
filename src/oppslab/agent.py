@@ -3,8 +3,9 @@
     deadline -> rule -> collect proof -> what is missing -> advise -> judge -> reply
 
 The model collects the proof, gives the advice and writes the reply. Everything else is
-ordinary code, and code has the last word: it won't fight without the needed proof or
-against the shop's own records, and it throws out a reply with a fact it can't find.
+ordinary code, and code has the last word. It won't fight without the needed proof or
+against the shop's own records, or accept when both speak for the merchant. And it
+throws out a reply with a fact it can't find.
 """
 
 import operator
@@ -25,6 +26,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from oppslab.facts import unsupported, why_not_fight
+from oppslab.files import CannotDrawError, draw
 from oppslab.rulebook import Proof, Reason, Rule, Rulebook, day_in_india, load_rulebook
 from oppslab.testdata import Choice
 from oppslab.tools import DisputeRow, DisputeToolbox, RecordRow
@@ -294,15 +296,22 @@ class _Run:
         return update | {"advice": advice} | self.unknown_ids(advice.evidence_ids)
 
     def judge(self, state: State) -> dict[str, Any]:
-        """Code has the last word on fighting. It never turns advice into a fight."""
+        """Code can stop a fight or an acceptance. All it does then is ask a person."""
         advice = state["advice"]
         assert advice is not None
         choice = Choice(advice.choice)
-        if choice != Choice.FIGHT:
-            return {"choice": choice, "stop_reason": "decided"}
         against = why_not_fight(self.dispute, list(self.records.values()))
         if state["missing"]:
             against = f"needed proof is missing: {', '.join(state['missing'])}"
+        if choice == Choice.ACCEPT and not against:
+            return {
+                "choice": Choice.MORE_PROOF,
+                "stop_reason": "decided",
+                "detail": "The model said accept, but the shop has all the needed "
+                "proof and nothing in its records speaks against it",
+            }
+        if choice != Choice.FIGHT:
+            return {"choice": choice, "stop_reason": "decided"}
         if against:
             return {
                 "choice": Choice.MORE_PROOF,
@@ -333,12 +342,19 @@ class _Run:
             for evidence_id in sentence.evidence_ids:
                 if evidence_id not in self.records:
                     raise ReplyRejected(f"{evidence_id} is not one of the records")
+            if set("[]") & set(words):
+                raise ReplyRejected(f"square brackets are only for evidence: {words}")
             cited = [self.records[ref] for ref in sentence.evidence_ids]
             wrong = unsupported(words, cited, self.dispute)
             if wrong:
                 raise ReplyRejected(
-                    f"{', '.join(wrong)} is not in the records it cites: {words}"
+                    f"not in the records it cites: {', '.join(wrong)}. It said: {words}"
                 )
+            try:
+                for record in cited:
+                    draw(record)
+            except CannotDrawError as problem:
+                raise ReplyRejected(f"no file could be made: {problem}") from problem
             parts.append(f"{words} [{', '.join(sentence.evidence_ids)}]")
         reply = " ".join(parts)
         if len(reply) > LONGEST_REPLY:

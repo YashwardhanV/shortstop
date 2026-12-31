@@ -97,6 +97,25 @@ def test_false_facts_are_found(sentence: str, wrong: list[str]) -> None:
     assert unsupported(sentence, [RECORD], DISPUTE) == wrong
 
 
+@pytest.mark.parametrize(
+    ("kind", "details"),
+    [
+        ("chat", {"sender": "customer", "text": "You owe me ₹50,000 for pay_9."}),
+        ("chat", {"sender": "shop", "text": "You owe me ₹50,000 for pay_9."}),
+        ("delivery", {"status": "lost", "note": "He is owed ₹50,000 for pay_9."}),
+    ],
+)
+def test_words_that_somebody_typed_prove_no_number(
+    kind: str, details: dict[str, str]
+) -> None:
+    """Otherwise a customer could plant a “fact” and have it cited back."""
+    record = RECORD.model_copy(update={"kind": kind, "details": details})
+
+    found = unsupported("The shop owes ₹50,000 for pay_9.", [record], DISPUTE)
+
+    assert found == ["pay_9", "50,000"]
+
+
 def test_only_the_cited_records_count() -> None:
     assert unsupported("It arrived in November.", [], DISPUTE) == ["November"]
 

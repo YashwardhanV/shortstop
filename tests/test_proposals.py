@@ -16,6 +16,7 @@ from shortstop.investigations import save
 from shortstop.investigator import investigate
 from shortstop.models import GuardSwitch, Payment, Proposal, Refund
 from shortstop.proposals import propose
+from shortstop.scratch import forget_proposals
 from shortstop.testdata.generator import Dataset
 from shortstop.tools import Toolbox
 
@@ -23,14 +24,8 @@ from shortstop.tools import Toolbox
 @pytest.fixture(autouse=True)
 def clean_up(engine: Engine, test_cases: Dataset) -> Iterator[None]:
     yield
+    forget_proposals(engine)
     with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE audit_event, approval, proposal_state, guard_decision, "
-                "proposal, investigation_step, "
-                "investigation_finding, investigation"
-            )
-        )
         connection.execute(text("UPDATE guard_switch SET stopped = false"))
 
 

@@ -4,7 +4,7 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Say when Phases 7 and 8 may go on `main`.
+- [ ] Say when Phases 7 to 11 may go on `main`.
 - [ ] Add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
@@ -30,6 +30,8 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Raise the ₹500 limit for bookkeeping only. About half of those fixes wait for a person today.
 - [ ] Offer the seven read-only tools as an MCP server.
 - [ ] Record runs in Langfuse.
+- [ ] Add a font with Hindi letters, so that records in Hindi can go to the bank as files.
+- [ ] Search the shop's policies with pgvector. The user's other chat suggested it, but each shop has one short policy today.
 
 ## Phase 8. Release, still open
 
@@ -43,4 +45,7 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Read the original sources of the rulebook (Razorpay's evidence guide and NPCI circular OC 240/2026-27), correct the rules and set `confirmed = true`.
 - [ ] Import the five disputes of a real Razorpay test account, and map its reason codes to our reasons.
 - [ ] Score the dispute agent on `practice`: the **Score** workflow with `oppslab`. Then fix what it shows, and score the 70 locked ones once.
-- [ ] 11: drafts and submissions through the guard and a person, 20 attack tests and a disputes screen. Then submit one real test dispute and tag `v2.0`.
+- [ ] Run the **Attack** workflow. It covers the 20 dispute attacks too. Read every reply in its report.
+- [ ] Submit one real test dispute, from open to under review, with a recorded approval. This needs the Razorpay test key.
+- [ ] With that key, check two guesses: that the contest call takes our fields, and that Razorpay never submits a draft by itself.
+- [ ] Tag `v2.0` after that.

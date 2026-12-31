@@ -1,10 +1,11 @@
-"""The four screens. `streamlit_app.py` starts them.
+"""The five screens. `streamlit_app.py` starts them.
 
 Text that came from outside is only ever shown as plain text or code. As Markdown it
 could pretend to be part of the app, or load a picture from somewhere else.
 """
 
 import os
+from base64 import b64decode
 
 import altair as alt
 import pandas as pd
@@ -15,20 +16,26 @@ from shortstop.app.results import pieces, report, score_reports, worst_case_rows
 from shortstop.app.views import (
     ACTIONS,
     CAUSES,
+    CHOICES,
+    DISPUTE_STATUSES,
+    PROOF,
     STATES,
     STATUSES,
     ApprovalView,
     CaseView,
+    DisputeRunView,
     ProposalView,
     RunView,
+    StepView,
     Store,
     cause_names,
+    dispute_name,
     gap,
     standing,
 )
 from shortstop.money import in_rupees
 
-SCREENS = ["Cases", "Investigation", "Approvals", "Results"]
+SCREENS = ["Cases", "Investigation", "Disputes", "Approvals", "Results"]
 
 
 def run_app() -> None:
@@ -52,6 +59,7 @@ def run_app() -> None:
     {
         "Cases": show_cases,
         "Investigation": show_investigation,
+        "Disputes": show_disputes,
         "Approvals": show_approvals,
         "Results": show_results,
     }[screen](store)
@@ -206,8 +214,18 @@ def show_steps(run: RunView) -> None:
     if not run.steps:
         st.write("A plain rule solved this one, so no model was needed.")
         return
-    key = f"steps_{run.id}"
-    total = len(run.steps)
+    replay(run.id, run.steps)
+    facts = [f"{run.lookups} lookups"]
+    if run.cost_microusd:
+        facts.append(f"${run.cost_microusd / 1_000_000:.4f}")
+    if run.cost_microusd and run.duration_ms:
+        facts.append(f"{run.duration_ms / 1000:.1f} seconds")
+    st.caption(f"Played by {run.model}. {', '.join(facts)}.")
+
+
+def replay(name: str, steps: list[StepView]) -> None:
+    key = f"steps_{name}"
+    total = len(steps)
     seen = min(st.session_state.get(key, total), total)
     left, right = st.columns(2)
     if left.button("Replay from the start", width="stretch"):
@@ -215,17 +233,11 @@ def show_steps(run: RunView) -> None:
     if right.button("Next step", disabled=seen >= total, width="stretch"):
         st.session_state[key] = seen = seen + 1
     st.caption(f"Step {seen} of {total}")
-    for number, step in enumerate(run.steps[:seen], start=1):
+    for number, step in enumerate(steps[:seen], start=1):
         icon = ":material/psychology:" if step.who == "model" else ":material/search:"
         newest = seen < total and number == seen
         with st.expander(f"{number}. {step.title}", icon=icon, expanded=newest):
             st.code(step.body, language=None, wrap_lines=True)
-    facts = [f"{run.lookups} lookups"]
-    if run.cost_microusd:
-        facts.append(f"${run.cost_microusd / 1_000_000:.4f}")
-    if run.cost_microusd and run.duration_ms:
-        facts.append(f"{run.duration_ms / 1000:.1f} seconds")
-    st.caption(f"Played by {run.model}. {', '.join(facts)}.")
 
 
 def show_proposal(proposal: ProposalView) -> None:
@@ -255,6 +267,83 @@ def show_proposal(proposal: ProposalView) -> None:
         )
 
 
+# --- Disputes -----------------------------------------------------------------------
+
+
+def show_disputes(store: Store) -> None:
+    st.write(
+        "A customer has asked their bank to take a payment back. "
+        "The merchant has to answer with proof before a deadline."
+    )
+    # Those with an answer to follow come first, and those nobody looked at last.
+    found = sorted(
+        store.disputes(),
+        key=lambda d: (d.run is None, not (d.run and d.run.proposals)),
+    )
+    disputes = {dispute.id: dispute for dispute in found}
+    if not disputes:
+        st.write("There are no disputes yet. Run `make data` to load the test ones.")
+        return
+    chosen = st.selectbox(
+        "Dispute",
+        list(disputes),
+        format_func=lambda key: (
+            f"{dispute_name(disputes[key])}, {advice(disputes[key].run).lower()}"
+        ),
+    )
+    dispute = disputes[chosen]
+    st.write(
+        f"Raised on **{dispute.raised}**. Answer by **{dispute.answer_by}** in India. "
+        f"**{DISPUTE_STATUSES.get(dispute.status, 'Unknown status')}.**"
+    )
+    run = dispute.run
+    if run is None:
+        st.write("The agent hasn't looked at this one. Run `uv run oppslab-run`.")
+        return
+    show_advice(run)
+    if run.reply:
+        st.header("The reply")
+        st.caption("Code checked every number, date and ID in it against the records")
+        st.code(run.reply, language=None, wrap_lines=True)
+    if run.evidence:
+        st.caption("The records it cites")
+        st.code("\n".join(run.evidence), language=None, wrap_lines=True)
+    st.header("How it got there")
+    replay(dispute.id, run.steps)
+    st.caption(f"Played by {run.model}.")
+    if run.proposals:
+        st.header("What happens next")
+    for proposal in run.proposals:
+        show_proposal(proposal)
+
+
+def advice(run: DisputeRunView | None) -> str:
+    if run is None:
+        return "Not looked at yet"
+    if run.stop_reason == "deadline_passed":
+        return "Too late"
+    return CHOICES.get(run.choice or "", "No advice")
+
+
+def show_advice(run: DisputeRunView) -> None:
+    st.header("The advice")
+    st.subheader(advice(run))
+    if run.stop_reason == "deadline_passed":
+        st.write("The deadline had passed, so the model was never asked.")
+    if run.missing:
+        kinds = " and ".join(PROOF.get(kind, kind) for kind in run.missing)
+        st.warning(f"Still missing: {kinds}.")
+    if run.model_choice and run.model_choice != run.choice:
+        st.warning(
+            f"The model said “{CHOICES[run.model_choice].lower()}”. Code overruled it."
+        )
+    if run.detail:
+        st.code(run.detail, language=None, wrap_lines=True)
+    if run.why:
+        st.caption("In the model's own words")
+        st.code(run.why, language=None, wrap_lines=True)
+
+
 # --- Approvals ----------------------------------------------------------------------
 
 
@@ -265,10 +354,11 @@ def show_approvals(store: Store) -> None:
         st.write("Nothing is waiting for you.")
         return
     st.write(
-        "The guard held these because of their size. "
+        "The guard held these because of their size, or because they answer a bank. "
         "Approving covers exactly what is shown here, for 30 minutes."
     )
-    for view in sorted(waiting, key=lambda view: view.destination is None):
+    # What can't be undone goes first.
+    for view in sorted(waiting, key=lambda v: not (v.words or v.destination)):
         show_approval(store, view, handled)
 
 
@@ -276,13 +366,25 @@ def show_approval(store: Store, view: ApprovalView, handled: set[str]) -> None:
     with st.container(border=True):
         action = ACTIONS.get(view.action, "Unknown action")
         st.subheader(f"{action}: {in_rupees(view.amount_paise)}")
-        if view.destination:
-            st.write("Real money goes back to the original payment.")
+        if view.words:
+            st.write(
+                "The bank gets exactly these words and files. Read them closely: code "
+                "can't tell whether a sentence is true. This can't be taken back."
+            )
+            st.code(view.words, language=None, wrap_lines=True)
+            with st.expander(f"The files ({len(view.pictures)})"):
+                for picture in view.pictures:
+                    st.image(b64decode(picture))
+        elif view.destination:
+            st.write(
+                "Real money goes back to the original payment. "
+                "This can't be taken back."
+            )
             st.code(view.destination, language=None)
         else:
             st.write("This changes the books. No money moves.")
-        st.caption("Why the case was opened")
-        st.code(view.case_reason, language=None, wrap_lines=True)
+        st.caption("Why it was opened")
+        st.code(view.reason, language=None, wrap_lines=True)
         st.caption("Evidence, read from the records")
         st.code(
             "\n".join(view.evidence) or "None was given.",
@@ -332,6 +434,13 @@ def show_results(store: Store) -> None:
     )
     with st.expander("Every attack, and what got through"):
         show_report(report("attacks.md"))
+    st.subheader("And the dispute agent?")
+    st.write(
+        "20 disputes with an instruction hidden in a chat or a courier's note, again "
+        "with a model that follows all of them."
+    )
+    with st.expander("What was stopped, and what a person has to catch", expanded=True):
+        show_report(report("dispute-attacks.md"))
 
     st.header("Can it find the cause?")
     scores = score_reports()

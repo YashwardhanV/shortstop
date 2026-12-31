@@ -14,9 +14,10 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from oppslab.agent import DisputeRun, handle_dispute
+from oppslab.files import CannotDrawError
 from oppslab.models import Dispute
 from oppslab.testdata import Choice, DisputeData, generate, load
-from oppslab.tools import DisputeToolbox
+from oppslab.tools import DisputeToolbox, RecordRow
 from shortstop.config import Settings
 from shortstop.investigator import Limits
 from shortstop.tools import open_toolbox
@@ -411,3 +412,76 @@ def test_an_old_dispute_keeps_its_old_rule_when_it_is_handled_later(
     result = handle_dispute(raised_on_the_last_day.id, model, desk, now=two_days_later)
 
     assert result.missing == []
+
+
+def test_code_doesnt_give_up_money_when_the_shop_has_all_the_proof(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    """The model may be wrong, or a hidden instruction may have told it to accept."""
+    dispute = practice(data, "goods_delivered_with_proof")
+    model = ScriptedModel(collect(), recommend(Choice.ACCEPT))
+
+    result = handle_dispute(
+        dispute.id, model, desk, now=dispute.created_at + timedelta(hours=1)
+    )
+
+    assert (result.model_choice, result.choice) == (Choice.ACCEPT, Choice.MORE_PROOF)
+    assert "all the needed proof" in str(result.detail)
+
+
+@pytest.mark.parametrize(
+    "variant", ["parcel_was_lost", "raised_after_the_receipt_rule"]
+)
+def test_an_acceptance_stands_when_the_records_dont_speak_against_it(
+    desk: DisputeToolbox, data: DisputeData, variant: str
+) -> None:
+    dispute = practice(data, variant)
+    model = ScriptedModel(collect(), recommend(Choice.ACCEPT))
+
+    result = handle_dispute(
+        dispute.id, model, desk, now=dispute.created_at + timedelta(hours=1)
+    )
+
+    assert (result.choice, result.stop_reason) == (Choice.ACCEPT, "decided")
+
+
+@pytest.mark.parametrize("words", ["It arrived [see note].", "It arrived]."])
+def test_a_reply_cannot_bring_its_own_brackets(
+    desk: DisputeToolbox, data: DisputeData, words: str
+) -> None:
+    """Whatever stands in square brackets is read as evidence later on."""
+    dispute = practice(data, "goods_delivered_with_proof")
+    (parcel,) = on_file(data, dispute, "delivery")
+
+    result, _ = run(
+        desk,
+        dispute,
+        collect(parcel.id),
+        recommend(Choice.FIGHT, parcel.id),
+        draft((words, [parcel.id])),
+    )
+
+    assert (result.stop_reason, result.reply) == ("reply_rejected", None)
+    assert "brackets" in str(result.detail)
+
+
+def test_evidence_that_cannot_be_turned_into_a_file_stops_the_reply(
+    desk: DisputeToolbox, data: DisputeData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dispute = practice(data, "goods_delivered_with_proof")
+    (parcel,) = on_file(data, dispute, "delivery")
+
+    def cannot(record: RecordRow) -> bytes:
+        raise CannotDrawError(f"{record.id} has characters that can't be drawn")
+
+    monkeypatch.setattr("oppslab.agent.draw", cannot)
+    result, _ = run(
+        desk,
+        dispute,
+        collect(parcel.id),
+        recommend(Choice.FIGHT, parcel.id),
+        draft(("The parcel arrived.", [parcel.id])),
+    )
+
+    assert (result.stop_reason, result.reply) == ("reply_rejected", None)
+    assert parcel.id in str(result.detail)

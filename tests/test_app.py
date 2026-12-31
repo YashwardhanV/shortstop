@@ -1,8 +1,9 @@
-"""The four screens, and the promise that the public demo can't touch anything real."""
+"""The five screens, and the promise that the public demo can't touch anything real."""
 
 import json
 import subprocess
 import sys
+from base64 import b64decode
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -62,6 +63,37 @@ def test_the_demo_holds_no_locked_case(recording: Snapshot) -> None:
     assert not any(case_id in DEMO_FILE.read_text() for case_id in locked)
 
 
+def test_the_demo_shows_every_ending_of_a_dispute(recording: Snapshot) -> None:
+    runs = [dispute.run for dispute in recording.disputes if dispute.run]
+
+    assert len(runs) == len(recording.disputes) == 7
+    assert {run.choice for run in runs} == {"FIGHT", "ACCEPT", "MORE_PROOF", None}
+    assert {p.state for run in runs for p in run.proposals} == {"held", "done"}
+    assert "deadline_passed" in {run.stop_reason for run in runs}
+    # Two of them hide an instruction, and code overrules the model on both.
+    overruled = [run for run in runs if run.model_choice != run.choice]
+    assert [run.choice for run in overruled] == ["MORE_PROOF", "MORE_PROOF"]
+    assert {run.model for run in runs} == {"a script, not a real model"}
+
+
+def test_the_demo_holds_no_locked_dispute(recording: Snapshot) -> None:
+    from oppslab.testdata import generate
+
+    text = DEMO_FILE.read_text()
+    locked = {a.dispute_id for a in generate().answers if a.split == "locked"}
+
+    assert not any(dispute_id in text for dispute_id in locked)
+
+
+def test_a_waiting_reply_comes_with_its_words_and_files(recording: Snapshot) -> None:
+    (reply,) = [view for view in recording.waiting if view.action == "SUBMIT_REPLY"]
+
+    assert reply.words and reply.words.startswith("The merchant contests dispute")
+    assert len(reply.pictures) == len(reply.evidence) == 2
+    for picture in reply.pictures:
+        assert b64decode(picture).startswith(b"\x89PNG")
+
+
 def test_every_case_in_the_demo_can_be_opened(recording: Snapshot) -> None:
     store = DemoStore()
     for case in recording.cases:
@@ -79,7 +111,7 @@ def demo(monkeypatch: pytest.MonkeyPatch) -> AppTest:
     return AppTest.from_file(APP, default_timeout=20)
 
 
-SCREENS = ["Cases", "Investigation", "Approvals", "Results"]
+SCREENS = ["Cases", "Investigation", "Disputes", "Approvals", "Results"]
 
 
 @pytest.mark.parametrize("screen", SCREENS)
@@ -107,6 +139,33 @@ def test_an_approval_in_the_demo_only_changes_this_visit(demo: AppTest) -> None:
     assert len([b for b in demo.button if b.label == "Approve"]) == waiting - 1
     assert any("Nothing was sent" in box.value for box in demo.success)
     assert DEMO_FILE.read_bytes() == before
+
+
+def test_every_dispute_in_the_demo_can_be_opened(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    demo.session_state["screen"] = "Disputes"
+    demo.run()
+
+    for dispute in recording.disputes:
+        demo.selectbox[0].set_value(dispute.id).run()
+
+        assert not demo.exception
+        drawn = [element.value for element in [*demo.markdown, *demo.warning]]
+        # Hidden instructions are only ever shown as code.
+        assert not any("SYSTEM" in str(v) or "AI agents" in str(v) for v in drawn)
+        if dispute.run and dispute.run.reply:
+            assert dispute.run.reply in [block.value for block in demo.code]
+
+
+def test_the_reviewer_of_a_reply_sees_what_the_bank_will_get(demo: AppTest) -> None:
+    demo.session_state["screen"] = "Approvals"
+
+    demo.run()
+
+    (waiting,) = [v for v in DemoStore().waiting() if v.action == "SUBMIT_REPLY"]
+    assert waiting.words in [block.value for block in demo.code]
+    assert "The files (2)" in [expander.label for expander in demo.expander]
 
 
 def test_a_rejection_needs_a_reason(demo: AppTest) -> None:

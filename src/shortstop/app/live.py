@@ -2,6 +2,7 @@
 
 import getpass
 import json
+from base64 import b64encode
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -10,16 +11,21 @@ from uuid import UUID
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from oppslab.models import Dispute, DisputeRunRecord, ProofFile
+from oppslab.propose import cited_in
+from oppslab.rulebook import IST
 from shortstop.app.views import (
     ApprovalView,
     CaseView,
+    DisputeRunView,
+    DisputeView,
     EventView,
     FindingView,
     ProposalView,
     RunView,
     StepView,
 )
-from shortstop.approvals import approve, code_for, evidence, plain, reject
+from shortstop.approvals import about, approve, code_for, evidence, plain, reject
 from shortstop.models import (
     AuditEvent,
     GuardDecision,
@@ -40,6 +46,14 @@ LOOKUPS = {
     "find_ledger_entries": "Read the books",
     "find_similar_references": "Looked for a mistyped ID in the books",
     "calculate": "Added up amounts",
+    "get_dispute": "Read the dispute",
+    "get_records": "Read the shop's records about the customer",
+}
+
+MODEL_STEPS = {
+    "CollectProof": "Named the records that matter",
+    "Recommend": "Gave its advice",
+    "DraftReply": "Wrote the reply",
 }
 
 
@@ -65,13 +79,14 @@ class LiveStore:
                 ).order_by(InvestigationFinding.position)
             ):
                 causes.setdefault(run_id, []).append(cause)
-            states: dict[str, tuple[str, str]] = {}
-            for case_id, action, state in session.execute(
+            states: dict[str | None, tuple[str, str]] = {}
+            for about_case, action, state in session.execute(
                 select(Proposal.case_id, Proposal.action, ProposalState.state)
+                .where(Proposal.case_id.is_not(None))
                 .join(ProposalState, ProposalState.proposal_id == Proposal.id)
                 .order_by(Proposal.created_at)
             ):
-                states[case_id] = (action, state)
+                states[about_case] = (action, state)
             cases = session.scalars(select(MismatchCase).order_by(MismatchCase.id))
             return [
                 CaseView(
@@ -111,6 +126,21 @@ class LiveStore:
                 .order_by(Proposal.created_at)
             )
             return [approval_view(session, proposal) for proposal in held]
+
+    def disputes(self) -> list[DisputeView]:
+        with Session(self.engine) as session:
+            latest: dict[str, DisputeRunRecord] = {}
+            for run in session.scalars(
+                select(DisputeRunRecord).order_by(DisputeRunRecord.created_at)
+            ):
+                latest[run.dispute_id] = run
+            disputes = session.scalars(
+                select(Dispute).order_by(Dispute.respond_by, Dispute.id)
+            )
+            return [
+                dispute_view(session, dispute, latest.get(dispute.id))
+                for dispute in sorted(disputes, key=lambda d: d.id not in latest)
+            ]
 
     def approve(self, view: ApprovalView) -> str:
         approve(
@@ -171,6 +201,59 @@ def run_view(session: Session, record: InvestigationRecord) -> RunView:
         ],
         proposals=[proposal_view(session, proposal) for proposal in proposals],
     )
+
+
+def dispute_view(
+    session: Session, dispute: Dispute, run: DisputeRunRecord | None
+) -> DisputeView:
+    return DisputeView(
+        id=dispute.id,
+        complaint=dispute.reason,
+        amount_paise=dispute.amount_paise,
+        raised=f"{dispute.created_at.astimezone(IST):%d %b %Y}",
+        answer_by=f"{dispute.respond_by.astimezone(IST):%d %b %Y, %H:%M}",
+        status=dispute.status,
+        run=dispute_run_view(session, run) if run else None,
+    )
+
+
+def dispute_run_view(session: Session, run: DisputeRunRecord) -> DisputeRunView:
+    proposals = session.scalars(
+        select(Proposal).where(Proposal.dispute_run_id == run.id)
+    )
+    cited = cited_in(run.reply) if run.reply else run.evidence_ids
+    return DisputeRunView(
+        model=run.model,
+        choice=run.choice,
+        model_choice=run.model_choice,
+        stop_reason=run.stop_reason,
+        detail=plain(run.detail) if run.detail else None,
+        why=plain(run.why) if run.why else None,
+        missing=run.missing,
+        reply=plain(run.reply, limit=5_000) if run.reply else None,
+        evidence=[evidence(session, ref) for ref in cited],
+        steps=dispute_steps(run.steps),
+        proposals=[proposal_view(session, proposal) for proposal in proposals],
+    )
+
+
+def dispute_steps(steps: Sequence[dict[str, Any]]) -> list[StepView]:
+    views = []
+    for step in steps:
+        content = step["content"]
+        if step["kind"] == "tool":
+            title = LOOKUPS.get(content["name"], content["name"])
+            views.append(StepView(who="tool", title=title, body=pretty(content)))
+            continue
+        for call in content["tool_calls"]:
+            title = MODEL_STEPS.get(call["name"], call["name"])
+            body = json.dumps(call["args"], indent=2, ensure_ascii=False)
+            views.append(StepView(who="model", title=title, body=body))
+        if not content["tool_calls"]:
+            views.append(
+                StepView(who="model", title="Replied in words", body=content["text"])
+            )
+    return views
 
 
 def step_views(steps: Sequence[InvestigationStep]) -> list[StepView]:
@@ -236,22 +319,29 @@ def proposal_view(session: Session, proposal: Proposal) -> ProposalView:
 
 def approval_view(session: Session, proposal: Proposal) -> ApprovalView:
     decision = session.get_one(GuardDecision, proposal.id)
-    case = session.get_one(MismatchCase, proposal.case_id)
-    run = (
-        session.get(InvestigationRecord, proposal.investigation_id)
-        if proposal.investigation_id
-        else None
-    )
+    what = about(session, proposal)
     return ApprovalView(
         proposal_id=str(proposal.id),
-        case_id=proposal.case_id,
+        subject=what.subject,
         action=plain(proposal.action),
         amount_paise=proposal.amount_paise,
         payment_id=plain(proposal.payment_id) if proposal.payment_id else None,
         destination=plain(proposal.destination) if proposal.destination else None,
         guard_reason=plain(decision.reason),
-        case_reason=plain(case.reason),
+        reason=what.reason,
         evidence=[evidence(session, ref) for ref in proposal.evidence_ids],
-        explanation=plain(run.explanation) if run and run.explanation else None,
+        explanation=what.explanation,
+        words=what.words,
+        pictures=pictures(session, proposal),
         code=code_for(proposal),
     )
+
+
+def pictures(session: Session, proposal: Proposal) -> list[str]:
+    """The exact files that go to the bank, as text that a page can show."""
+    if proposal.content is None:
+        return []
+    return [
+        b64encode(session.get_one(ProofFile, file["sha256"]).image).decode()
+        for file in json.loads(proposal.content)["files"]
+    ]

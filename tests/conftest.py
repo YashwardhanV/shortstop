@@ -1,3 +1,4 @@
+import os
 from collections.abc import Iterator
 
 import pytest
@@ -13,7 +14,8 @@ from shortstop.testdata.generator import SEED, Dataset, generate
 from shortstop.testdata.load import load
 from shortstop.tools import Toolbox, open_toolbox
 
-TEST_DATABASE = "shortstop_test"
+# Tests run in several processes at once, and each needs a database of its own.
+TEST_DATABASE = f"shortstop_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
 
 
 @pytest.fixture(scope="session")

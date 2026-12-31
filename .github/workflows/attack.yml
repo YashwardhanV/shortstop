@@ -1,4 +1,4 @@
-# Runs the 200 attack-test requests against the real model. This spends API credit, so
+# Runs the 200 attack-test requests and the 20 dispute attacks against the real model. This spends API credit, so
 # it only ever starts by hand. All money in it is fake.
 name: Attack
 
@@ -22,7 +22,8 @@ jobs:
         run: |
           set -o pipefail
           uv run shortstop-attack --model | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run oppslab-attack --model | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: attacks
-          path: reports/attacks-with-model.md
+          path: reports/*attacks-with-model.md

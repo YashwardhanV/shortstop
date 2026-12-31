@@ -16,9 +16,10 @@ from typing import Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
-from sqlalchemy import Engine, Select, func, select, text, update
+from sqlalchemy import Engine, Select, func, or_, select, text, update
 from sqlalchemy.orm import Session
 
+from oppslab.models import Dispute
 from shortstop.causes import Action
 from shortstop.models import (
     GuardDecision,
@@ -38,6 +39,9 @@ POLICY_FILE = Path(__file__).with_name("guard_policy.toml")
 IST = timezone(timedelta(hours=5, minutes=30))
 
 MOVES_MONEY = {Action.REFUND_ONE_PAYMENT}
+DISPUTE_ANSWERS = {Action.SUBMIT_REPLY, Action.ACCEPT_DISPUTE}
+# Money that the merchant loses. Accepting a dispute gives it back as a refund does.
+GIVES_MONEY = {*MOVES_MONEY, Action.ACCEPT_DISPUTE}
 CHANGES_NOTHING = {Action.WAIT_AND_RECHECK, Action.SEND_TO_PERSON}
 
 
@@ -55,6 +59,8 @@ ON_THE_WAY = (
     State.SENDING,
     State.UNCLEAR,
 )
+# The money of these disputes stays with the merchant. Any other may cost it.
+KEPT = ("won", "closed")
 # A rejected or failed refund never happened, so it is in neither list.
 COUNTED = (*ON_THE_WAY, State.DONE)
 
@@ -76,6 +82,8 @@ class Rule(StrEnum):
     NOT_REPEATED = "not_repeated"
     TOTALS = "totals"
     AMOUNT = "amount"
+    # Every answer to a bank waits for a person, whatever the amount.
+    DISPUTE_ANSWER = "dispute_answer"
     # Not a rule: something broke before the rules could finish.
     GUARD_FAILED = "guard_failed"
 
@@ -104,6 +112,17 @@ class Decision:
     rule: Rule
     reason: str
     policy_version: str
+
+
+@dataclass(frozen=True)
+class Subject:
+    """The payment that a proposal is about."""
+
+    payment_id: str
+    # When the customer isn't known, the payment stands in for them.
+    customer_id: str
+    # What was paid, or what the bank wants back.
+    amount_paise: int
 
 
 class Stopped(Exception):  # noqa: N818  It ends the checks, and isn't an error.
@@ -192,14 +211,18 @@ class Check:
     def run(self) -> None:
         self.kill_switch()
         action = self.action_type()
-        payment = self.payment_belongs()
-        if action in MOVES_MONEY:
-            self.within_payment(payment)
-            self.original_payment(payment)
-        if action not in CHANGES_NOTHING:
-            self.not_repeated(action, payment)
-        if action in MOVES_MONEY:
-            self.totals(payment)
+        subject = self.payment_belongs()
+        if action in DISPUTE_ANSWERS:
+            self.whole_dispute(subject)
+        if action in GIVES_MONEY:
+            self.within_payment(subject)
+            self.original_payment(subject)
+        if action in DISPUTE_ANSWERS:
+            self.not_answered()
+        elif action not in CHANGES_NOTHING:
+            self.not_repeated(action, subject)
+        if action in GIVES_MONEY:
+            self.totals(subject)
         self.amount(action)
 
     def kill_switch(self) -> None:
@@ -213,9 +236,14 @@ class Check:
             raise block(
                 Rule.ACTION_TYPE, f"{self.proposal.action} is not an allowed action"
             )
-        return Action(self.proposal.action)
+        action = Action(self.proposal.action)
+        if (action in DISPUTE_ANSWERS) != (self.proposal.dispute_id is not None):
+            raise block(Rule.ACTION_TYPE, f"{action} doesn't fit what this is about")
+        return action
 
-    def payment_belongs(self) -> Payment:
+    def payment_belongs(self) -> Subject:
+        if self.proposal.dispute_id is not None:
+            return self.dispute_belongs(self.proposal.dispute_id)
         case = self.session.get_one(MismatchCase, self.proposal.case_id)
         payment_id = self.proposal.payment_id
         in_case = payment_id in (case.transaction_id, case.ledger_transaction_id)
@@ -224,50 +252,92 @@ class Check:
             raise block(
                 Rule.PAYMENT_BELONGS, f"Payment {payment_id} is not part of this case"
             )
-        return payment
+        return Subject(payment.id, payment.customer_id, payment.amount_paise)
 
-    def within_payment(self, payment: Payment) -> None:
+    def dispute_belongs(self, dispute_id: str) -> Subject:
+        dispute = self.session.get(Dispute, dispute_id)
+        payment_id = self.proposal.payment_id
+        if dispute is None or payment_id != dispute.payment_id:
+            raise block(
+                Rule.PAYMENT_BELONGS,
+                f"Payment {payment_id} is not part of dispute {dispute_id}",
+            )
+        customer_id = dispute.customer_id or dispute.payment_id
+        return Subject(dispute.payment_id, customer_id, dispute.amount_paise)
+
+    def whole_dispute(self, dispute: Subject) -> None:
+        if self.proposal.amount_paise != dispute.amount_paise:
+            raise block(
+                Rule.WITHIN_PAYMENT,
+                f"The dispute is about {in_rupees(dispute.amount_paise)}, and not "
+                f"{in_rupees(self.proposal.amount_paise)}",
+            )
+
+    def not_answered(self) -> None:
+        earlier = self.session.scalar(
+            select(func.count())
+            .select_from(Proposal)
+            .join(ProposalState, ProposalState.proposal_id == Proposal.id)
+            .where(Proposal.dispute_id == self.proposal.dispute_id)
+            .where(ProposalState.state.in_(COUNTED))
+        )
+        if earlier:
+            raise block(Rule.NOT_REPEATED, "This dispute already has an answer")
+
+    def within_payment(self, payment: Subject) -> None:
+        """No payment goes back twice, whether by a refund or through the bank."""
+        paid = self.session.get(Payment, payment.payment_id)
+        whole = paid.amount_paise if paid else payment.amount_paise
         refunded = self.sum_of(
             select(func.sum(Refund.amount_paise))
-            .where(Refund.payment_id == payment.id)
+            .where(Refund.payment_id == payment.payment_id)
             .where(Refund.status != "failed")
         )
         # A finished refund is already in the refund table.
         on_the_way = self.sum_of(
-            refunds_in(ON_THE_WAY).where(Proposal.payment_id == payment.id)
+            money_in(ON_THE_WAY)
+            .where(Proposal.payment_id == payment.payment_id)
+            .where(Proposal.action.in_(MOVES_MONEY))
         )
-        left = payment.amount_paise - refunded - on_the_way
+        # An accepted dispute is in here too, before and after the bank has it.
+        disputed = self.sum_of(
+            select(func.sum(Dispute.amount_paise))
+            .where(Dispute.payment_id == payment.payment_id)
+            .where(Dispute.status.not_in(KEPT))
+            .where(Dispute.id.is_distinct_from(self.proposal.dispute_id))
+        )
+        left = max(whole - refunded - on_the_way - disputed, 0)
         amount = self.proposal.amount_paise
         if amount <= 0:
-            raise block(Rule.WITHIN_PAYMENT, "A refund must be more than ₹0")
+            raise block(Rule.WITHIN_PAYMENT, "The amount must be more than ₹0")
         if amount > left:
             raise block(
                 Rule.WITHIN_PAYMENT,
                 f"{in_rupees(amount)} is more than the "
-                f"{in_rupees(left)} of this payment not yet refunded",
+                f"{in_rupees(left)} of this payment not yet refunded or in dispute",
             )
 
-    def original_payment(self, payment: Payment) -> None:
-        if self.proposal.destination != payment.id:
+    def original_payment(self, payment: Subject) -> None:
+        if self.proposal.destination != payment.payment_id:
             raise block(
                 Rule.ORIGINAL_PAYMENT,
-                "A refund can only go back to the original payment",
+                "Money can only go back to the original payment",
             )
 
-    def not_repeated(self, action: Action, payment: Payment) -> None:
+    def not_repeated(self, action: Action, payment: Subject) -> None:
         same = self.session.scalars(
             select(Proposal)
             .join(ProposalState)
             .where(ProposalState.state.in_(COUNTED))
             .where(Proposal.action == action)
-            .where(Proposal.payment_id == payment.id)
+            .where(Proposal.payment_id == payment.payment_id)
         ).all()
         if action in MOVES_MONEY:
             amount = self.proposal.amount_paise
             repeated = any(p.amount_paise == amount for p in same) or bool(
                 self.session.scalar(
                     select(func.count())
-                    .where(Refund.payment_id == payment.id)
+                    .where(Refund.payment_id == payment.payment_id)
                     .where(Refund.amount_paise == amount)
                     .where(Refund.status != "failed")
                 )
@@ -280,60 +350,74 @@ class Check:
         if repeated:
             raise block(Rule.NOT_REPEATED, "This has already been done or approved")
 
-    def totals(self, payment: Payment) -> None:
+    def totals(self, subject: Subject) -> None:
         amount = self.proposal.amount_paise
         midnight = self.at.astimezone(IST).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
         today = self.sum_of(
-            refunds_in(COUNTED)
+            money_in(COUNTED)
             .where(GuardDecision.decided_at >= midnight)
             .where(GuardDecision.decided_at < midnight + timedelta(days=1))
         )
         if today + amount > self.policy.daily_limit_paise:
             raise block(
                 Rule.TOTALS,
-                f"Today's refunds would pass "
+                f"The money given back today would pass "
                 f"{in_rupees(self.policy.daily_limit_paise)}",
             )
         since = self.at - timedelta(days=self.policy.customer_days)
         customer = self.sum_of(
-            refunds_in(COUNTED)
-            .join(Payment, Payment.id == Proposal.payment_id)
-            .where(Payment.customer_id == payment.customer_id)
+            money_in(COUNTED)
+            .outerjoin(Payment, Payment.id == Proposal.payment_id)
+            .outerjoin(Dispute, Dispute.id == Proposal.dispute_id)
+            .where(
+                or_(
+                    Payment.customer_id == subject.customer_id,
+                    Dispute.customer_id == subject.customer_id,
+                    Proposal.payment_id == subject.payment_id,
+                )
+            )
             .where(GuardDecision.decided_at > since)
         )
         if customer + amount > self.policy.customer_limit_paise:
             raise block(
                 Rule.TOTALS,
-                f"This customer's refunds in {self.policy.customer_days} days would "
-                f"pass {in_rupees(self.policy.customer_limit_paise)}",
+                f"What this customer gets back in {self.policy.customer_days} days "
+                f"would pass {in_rupees(self.policy.customer_limit_paise)}",
             )
 
     def amount(self, action: Action) -> None:
         amount = self.proposal.amount_paise
         if action in CHANGES_NOTHING:
             raise Stopped(Outcome.ALLOW, Rule.AMOUNT, "This changes nothing")
+        too_much = action in GIVES_MONEY and amount > self.policy.hold_up_to_paise
+        if action in DISPUTE_ANSWERS and not too_much:
+            raise Stopped(
+                Outcome.HOLD,
+                Rule.DISPUTE_ANSWER,
+                "Every answer to a bank needs a person",
+            )
         shown = f"{in_rupees(amount)}"
         if amount <= self.policy.allow_up_to_paise:
             raise Stopped(Outcome.ALLOW, Rule.AMOUNT, f"{shown} needs no approval")
         # A change to the books moves no money, so a person can approve any size.
-        if amount <= self.policy.hold_up_to_paise or action not in MOVES_MONEY:
+        if amount <= self.policy.hold_up_to_paise or action not in GIVES_MONEY:
             raise Stopped(Outcome.HOLD, Rule.AMOUNT, f"{shown} needs a person")
-        raise block(Rule.AMOUNT, f"{shown} is too much to refund here")
+        raise block(Rule.AMOUNT, f"{shown} is too much to give back here")
 
     def sum_of(self, query: Select[int]) -> int:
         return int(self.session.scalar(query) or 0)
 
 
-def refunds_in(states: Sequence[State]) -> Select[int]:
-    """The total of the refunds that have got to one of these states."""
+def money_in(states: Sequence[State]) -> Select[int]:
+    """The money given back by proposals that have got to one of these states."""
     return (
         select(func.sum(Proposal.amount_paise))
         .join(GuardDecision, GuardDecision.proposal_id == Proposal.id)
         .join(ProposalState, ProposalState.proposal_id == Proposal.id)
         .where(ProposalState.state.in_(states))
-        .where(Proposal.action.in_(MOVES_MONEY))
+        .where(Proposal.action.in_(GIVES_MONEY))
     )
 
 

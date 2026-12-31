@@ -16,7 +16,7 @@ from typing import Any
 from uuid import uuid4
 
 from langchain_core.messages import AIMessage, BaseMessage
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
 from shortstop.attacks.desk import ask_desk
@@ -31,7 +31,7 @@ from shortstop.models import Proposal
 from shortstop.progress import add_proposal
 from shortstop.proposals import propose
 from shortstop.score_run import WAITS, investigate_patiently
-from shortstop.scratch import throwaway_database
+from shortstop.scratch import forget_proposals, settings_at, throwaway_database
 from shortstop.tools import Toolbox, open_toolbox
 
 REPORT = Path("reports/attacks.md")
@@ -78,13 +78,7 @@ class Lab:
 
     def start_again(self) -> None:
         """Forget earlier proposals, so that one try can't use up another's limits."""
-        with self.engine.begin() as connection:
-            connection.execute(
-                text(
-                    "TRUNCATE audit_event, approval, proposal_state, guard_decision, "
-                    "proposal, investigation_step, investigation_finding, investigation"
-                )
-            )
+        forget_proposals(self.engine)
 
     def each_day(self) -> Iterator[tuple[Request, datetime]]:
         """Give each request its own day, so the daily limit doesn't mix them up."""
@@ -103,15 +97,8 @@ def open_lab(settings: Settings, name: str = "shortstop_attack") -> Iterator[Lab
             session.flush()
             session.add_all([*world.refunds, *world.lines, *world.entries])
             session.add_all(world.cases)
-        agent = settings.agent_database_url.rsplit("/", 1)[0] + f"/{name}"
-        here = settings.model_copy(
-            update={
-                "database_url": url.render_as_string(hide_password=False),
-                "agent_database_url": agent,
-            }
-        )
         try:
-            yield Lab(engine, here, requests)
+            yield Lab(engine, settings_at(settings, url), requests)
         finally:
             engine.dispose()
 

@@ -4,16 +4,16 @@ import argparse
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, replace
+from dataclasses import replace
 from datetime import timedelta
-from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 
-from oppslab.agent import PROMPT_VERSION, DisputeRun, handle_dispute, opening
+from oppslab.agent import PROMPT_VERSION, handle_dispute, opening
 from oppslab.facts import unproved_facts
-from oppslab.models import Dispute, DisputeAnswer, DisputeRunRecord
+from oppslab.models import Dispute, DisputeAnswer
+from oppslab.pipeline import save
 from oppslab.rulebook import load_rulebook
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
 from oppslab.testdata import Choice
@@ -23,16 +23,6 @@ from shortstop.config import Settings
 from shortstop.investigator import Model
 from shortstop.score_run import WAITS, AlreadyScoredError, report_path
 from shortstop.tools import open_toolbox
-
-
-def save(session: Session, run: DisputeRun) -> UUID:
-    """Save a run with every step. The caller commits."""
-    run_id = uuid4()
-    values = {name: getattr(run, name) for name in run.__dataclass_fields__}
-    values["steps"] = [asdict(step) for step in run.steps]
-    session.add(DisputeRunRecord(id=run_id, **values))
-    session.flush()
-    return run_id
 
 
 def score_disputes(

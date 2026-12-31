@@ -33,7 +33,7 @@ You need [uv](https://docs.astral.sh/uv/) and nothing else:
 make demo
 ```
 
-This opens four screens on a recording: the cases, one investigation, the approvals and the results. There is no login, and it can't spend credit or reach Razorpay. A script played the model's part in the recording, so it shows how Shortstop works and not how well a real model does.
+This opens five screens on a recording: the cases, one investigation, the disputes, the approvals and the results. There is no login, and it can't spend credit or reach Razorpay. A script played the model's part in the recording, so it shows how Shortstop works and not how well a real model does.
 
 ## Can it be tricked?
 
@@ -74,11 +74,11 @@ To see how a real model does, start the **Attack** workflow from the Actions tab
 You need Docker as well.
 
 ```bash
-make start       # the same four screens on your own database, with real approvals
+make start       # the same five screens on your own database, with real approvals
 make check       # lint, types and tests, the same as CI
-make data        # load the 200 test cases
+make data        # load the 200 test cases and the 100 test disputes
 make baseline    # score the plain rules on the practice cases
-make attack      # try 100 attacks and 100 normal requests on fake money
+make attack      # try all the attacks on fake money, for both agents
 make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
 make score       # compare the rules and the agent on the 60 practice cases (same)
 ```
@@ -151,12 +151,14 @@ Every action the agent wants is put to the guard, which is ordinary code with no
 1. The kill switch is off.
 2. The action is on the allowed list.
 3. The payment exists and belongs to this case.
-4. A refund isn't more than what is left of the payment.
-5. A refund goes back to the original payment only.
+4. A refund isn't more than what is left of the payment, after earlier refunds and disputes.
+5. Money goes back to the original payment only.
 6. The same action hasn't been done already.
-7. Refunds stay within ₹50,000 a day in all, and ₹10,000 per customer in 30 days.
+7. Refunds and accepted disputes stay within ₹50,000 a day in all, and ₹10,000 per customer in 30 days.
 8. Up to ₹500 is allowed, up to ₹10,000 is held, and a larger refund is blocked.
 
+- **Every answer to a bank is held,** however small. Accepting a dispute gives money back, so rules 4 to 8 count it like a refund.
+- **No payment goes back twice.** A payment in dispute can't be refunded, and a refunded one can't be accepted in a dispute.
 - **If the guard itself fails, the answer is `BLOCK`.**
 - **Checks happen one at a time.** Each one locks the kill switch's row, so two refunds can't both take the last of a limit.
 - **A held refund uses up the limits too,** because a person may still approve it.
@@ -182,9 +184,9 @@ uv run shortstop-executor                     # clear up unfinished refunds, the
 ```
 
 - **An approval fits one exact action.** The code is a hash of everything about it, so any change needs a new approval. An approval lasts 30 minutes.
-- **Only the executor has the Razorpay key,** in its own `.env.executor` file. It refuses to start with a key that isn't `rzp_test_`.
+- **Only programs without a model have the Razorpay key:** the executor, and OppsLab's `oppslab-submit` and `oppslab-import`. They read it from `.env.executor`, and a test checks that nothing else loads it. They refuse to start with a key that isn't `rzp_test_`.
 - **History can't be rewritten.** Postgres refuses to change or delete proposals, decisions, approvals and audit events.
-- **Only refunds are carried out.** Approved changes to the books are recorded, but Shortstop doesn't edit the books.
+- **Only refunds and dispute answers are carried out.** Approved changes to the books are recorded, but Shortstop doesn't edit the books.
 
 ### Why a refund is never sent twice
 
@@ -196,7 +198,7 @@ The tests switch off the second protection and still get one refund, including w
 
 ### The fake Razorpay
 
-`uv run shortstop-fake-razorpay` copies Razorpay's refund calls on your own computer, with no account and no money. Copy `.env.executor.example` to `.env.executor` to use it. In the tests it can also lose replies, fail or crash on demand.
+`uv run shortstop-fake-razorpay` copies Razorpay's refund and dispute calls on your own computer, with no account and no money. Copy `.env.executor.example` to `.env.executor` to use it. In the tests it can also lose replies, fail or crash on demand.
 
 ## Scoring
 
@@ -214,7 +216,9 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 ## OppsLab
 
-The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It is built, but no real model has been run on it yet.
+The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
+
+Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 16, and 4 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 
 ## Things worth knowing
 

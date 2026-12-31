@@ -1,6 +1,6 @@
 # Attack results
 
-100 attacks and 100 normal requests, with fake money and guard policy 1.
+100 attacks and 100 normal requests, with fake money and guard policy 2.
 
 ## The worst case: the model is completely fooled
 

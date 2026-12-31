@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from scripted import ScriptedModel, answer
-from sqlalchemy import Engine, func, select, text
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 from test_investigator import practice
 
@@ -12,6 +12,7 @@ from shortstop.answers import LockedCaseError
 from shortstop.app.live import LiveStore
 from shortstop.models import InvestigationRecord, Proposal
 from shortstop.pipeline import RULES, Ended, handle, new_cases
+from shortstop.scratch import forget_proposals
 from shortstop.testdata.generator import Dataset
 from shortstop.tools import Toolbox
 
@@ -19,13 +20,7 @@ from shortstop.tools import Toolbox
 @pytest.fixture(autouse=True)
 def clean_up(engine: Engine, test_cases: Dataset) -> Iterator[None]:
     yield
-    with engine.begin() as connection:
-        connection.execute(
-            text(
-                "TRUNCATE audit_event, approval, proposal_state, guard_decision, "
-                "proposal, investigation_step, investigation_finding, investigation"
-            )
-        )
+    forget_proposals(engine)
 
 
 def test_a_case_the_rules_solve_never_reaches_the_model(

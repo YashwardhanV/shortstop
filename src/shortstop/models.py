@@ -21,7 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column
 
-from shortstop.causes import Action, Cause
+from shortstop.causes import RIGHT_ACTION, Cause
 
 CASE_STATUSES = (
     "AMOUNT_MISMATCH",
@@ -229,7 +229,10 @@ class InvestigationFinding(Base):
     """A cause that passed the checks, with the amount that code worked out."""
 
     __tablename__ = "investigation_finding"
-    __table_args__ = (one_of("cause", KNOWN_CAUSES), one_of("action", tuple(Action)))
+    __table_args__ = (
+        one_of("cause", KNOWN_CAUSES),
+        one_of("action", tuple(RIGHT_ACTION.values())),
+    )
 
     investigation_id: Mapped[UUID] = mapped_column(
         ForeignKey("investigation.id"), primary_key=True
@@ -266,10 +269,16 @@ class Proposal(Base):
     __table_args__ = (
         UniqueConstraint("investigation_id", "position"),
         CheckConstraint("amount_paise >= 0", name="amount_not_negative"),
+        CheckConstraint(
+            "num_nonnulls(case_id, dispute_id) = 1", name="one_case_or_one_dispute"
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    case_id: Mapped[str] = mapped_column(ForeignKey("mismatch_case.id"), index=True)
+    # What it is about: a mismatch here, or a payment dispute in `dispute_id`.
+    case_id: Mapped[str | None] = mapped_column(
+        ForeignKey("mismatch_case.id"), index=True
+    )
     investigation_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("investigation.id")
     )
@@ -281,6 +290,10 @@ class Proposal(Base):
     # Where the money would go. For a refund it must be the original payment.
     destination: Mapped[str | None]
     evidence_ids: Mapped[list[str]]
+    dispute_id: Mapped[str | None] = mapped_column(index=True, default=None)
+    dispute_run_id: Mapped[UUID | None] = mapped_column(unique=True, default=None)
+    # The exact words and files of a reply to the bank, as JSON.
+    content: Mapped[str | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
 
 

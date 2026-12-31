@@ -5,8 +5,9 @@ from alembic.runtime.migration import MigrationContext
 from sqlalchemy import URL, Connection, Engine, inspect, text
 from sqlalchemy.exc import ProgrammingError
 
+from shortstop.config import Settings
 from shortstop.models import Base
-from shortstop.scratch import alembic_config
+from shortstop.scratch import alembic_config, only_migration
 
 MONEY_TABLES = [
     "payment",
@@ -30,10 +31,11 @@ def test_migrations_can_be_undone_and_run_again(
 ) -> None:
     config = alembic_config(database_url)
 
-    command.downgrade(config, "base")
-    assert inspect(engine).get_table_names() == ["alembic_version"]
+    with only_migration(Settings().database_url):
+        command.downgrade(config, "base")
+        assert inspect(engine).get_table_names() == ["alembic_version"]
 
-    command.upgrade(config, "head")
+        command.upgrade(config, "head")
     assert set(MONEY_TABLES) <= set(inspect(engine).get_table_names())
 
 

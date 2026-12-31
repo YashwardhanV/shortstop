@@ -114,6 +114,23 @@ class File:
         self.records.append(record)
         return record.id
 
+    def dispute(self, reason: Reason) -> Dispute:
+        return Dispute(
+            id=self.new_id("disp"),
+            payment_id=self.payment_id,
+            order_id=self.order_id,
+            customer_id=self.customer_id,
+            reason=reason,
+            method=self.method,
+            amount_paise=self.amount,
+            amount_deducted_paise=0,
+            reason_code="chargeback",
+            phase="chargeback",
+            status="open",
+            respond_by=self.raised_at + timedelta(days=self.rng.randint(4, 9)),
+            created_at=self.raised_at,
+        )
+
     # --- The usual records ----------------------------------------------------------
 
     def invoice(self, order_id: str | None = None, days: float = 0) -> str:
@@ -382,21 +399,7 @@ def generate(seed: int = SEED) -> DisputeData:
             if method == "upi" and not kind.no_receipt:
                 receipt = file.receipt()
                 proof += [receipt] if kind.choice == Choice.FIGHT else []
-            dispute = Dispute(
-                id=file.new_id("disp"),
-                payment_id=file.payment_id,
-                order_id=file.order_id,
-                customer_id=file.customer_id,
-                reason=reason,
-                method=method,
-                amount_paise=file.amount,
-                amount_deducted_paise=0,
-                reason_code="chargeback",
-                phase="chargeback",
-                status="open",
-                respond_by=raised_at + timedelta(days=rng.randint(4, 9)),
-                created_at=raised_at,
-            )
+            dispute = file.dispute(reason)
             disputes.append(dispute)
             records += file.records
             answers.append(
@@ -419,7 +422,8 @@ def generate(seed: int = SEED) -> DisputeData:
 def load(session: Session, data: DisputeData) -> None:
     """Save everything or nothing. The caller commits."""
     for rows in (data.disputes, data.records, data.answers):
-        session.execute(insert(type(rows[0])), [column_values(row) for row in rows])
+        if rows:
+            session.execute(insert(type(rows[0])), [column_values(row) for row in rows])
 
 
 def main() -> None:

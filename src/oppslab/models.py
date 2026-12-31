@@ -109,6 +109,32 @@ class DisputeRunRecord(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), init=False)
 
 
+class ProofFile(Base):
+    """A picture of one record, exactly as it goes to the bank."""
+
+    __tablename__ = "proof_file"
+    __table_args__ = ({"schema": "oppslab"},)
+
+    # A hash of the picture, so that a changed picture can't take its place.
+    sha256: Mapped[str] = mapped_column(primary_key=True)
+    record_id: Mapped[str] = mapped_column(ForeignKey("oppslab.proof_record.id"))
+    image: Mapped[bytes]
+
+
+class Draft(Base):
+    """How far a reply has got at Razorpay before anybody has approved it."""
+
+    __tablename__ = "draft"
+    __table_args__ = ({"schema": "oppslab"},)
+
+    proposal_id: Mapped[UUID] = mapped_column(
+        ForeignKey("proposal.id"), primary_key=True
+    )
+    # Razorpay's document ID for each uploaded file, by the file's hash.
+    documents: Mapped[dict[str, Any]]
+    saved_at: Mapped[datetime | None]
+
+
 class DisputeAnswer(Base):
     """The hidden right answer to one test dispute."""
 

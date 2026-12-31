@@ -474,7 +474,7 @@ def test_changing_the_policy_needs_a_new_version() -> None:
 
     If you change the policy, raise its version and add a line here.
     """
-    known = {"1": "edd109ce195b552d"}
+    known = {"1": "edd109ce195b552d", "2": "819a14bfa8da20fb"}
     settings = load_policy().model_dump_json()
 
     assert hashlib.sha256(settings.encode()).hexdigest()[:16] == known.get(

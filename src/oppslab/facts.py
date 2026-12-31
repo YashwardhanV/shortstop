@@ -15,6 +15,8 @@ from oppslab.tools import DisputeRow, RecordRow
 
 ID = re.compile(r"\b[a-z]+_\w+")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# What somebody typed is proof that they said it, and not that it is true.
+TYPED = {("chat", "text"), ("delivery", "note")}
 MONTHS = {name.lower(): number for number, name in enumerate(month_name) if name}
 
 
@@ -34,6 +36,8 @@ def unsupported(
             for n in (at.day, at.month, at.year, at.hour, twelve_hour, at.minute)
         }
         for name, value in record.details.items():
+            if (record.kind, name) in TYPED:
+                continue
             if name.endswith("_paise"):
                 # Only in rupees. In paise it would look a hundred times too large.
                 numbers.add(Decimal(value) / 100)

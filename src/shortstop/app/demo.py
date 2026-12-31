@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from shortstop.app.views import ApprovalView, CaseView, RunView, Snapshot
+from shortstop.app.views import ApprovalView, CaseView, DisputeView, RunView, Snapshot
 
 DEMO_FILE = Path(__file__).with_name("demo.json")
 
@@ -21,10 +21,13 @@ class DemoStore:
     def waiting(self) -> list[ApprovalView]:
         return self.snapshot.waiting
 
+    def disputes(self) -> list[DisputeView]:
+        return self.snapshot.disputes
+
     def approve(self, view: ApprovalView) -> str:
         return (
             "You approved it in this recording. Nothing was sent. In the real app the "
-            "approval lasts 30 minutes, and a separate program sends the refund."
+            "approval lasts 30 minutes, and a separate program sends it."
         )
 
     def reject(self, view: ApprovalView, reason: str) -> str:

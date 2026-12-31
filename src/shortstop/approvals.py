@@ -2,12 +2,15 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from oppslab.models import Dispute, DisputeRunRecord, ProofRecord
+from oppslab.rulebook import IST
 from shortstop.models import (
     Approval,
     GuardDecision,
@@ -39,6 +42,8 @@ def fingerprint(proposal: Proposal) -> str:
         proposal.amount_paise,
         proposal.destination,
         proposal.evidence_ids,
+        proposal.dispute_id,
+        proposal.content,
     ]
     return hashlib.sha256(json.dumps(exact).encode()).hexdigest()
 
@@ -112,30 +117,78 @@ def has_valid_approval(session: Session, proposal: Proposal, at: datetime) -> bo
 # --- What the reviewer sees ---------------------------------------------------------
 
 
-def review(session: Session, proposal_id: UUID) -> str:
-    proposal = session.get_one(Proposal, proposal_id)
+@dataclass(frozen=True)
+class About:
+    """What a proposal is about, in words for the person who decides."""
+
+    subject: str
+    reason: str
+    # The agent's own words. They may be wrong.
+    explanation: str | None
+    # The exact reply to the bank, and the records whose pictures go with it.
+    words: str | None = None
+    files: tuple[str, ...] = ()
+
+
+def about(session: Session, proposal: Proposal) -> About:
+    if proposal.dispute_id is not None:
+        return about_dispute(session, proposal, proposal.dispute_id)
     case = session.get_one(MismatchCase, proposal.case_id)
-    decision = session.get(GuardDecision, proposal_id)
     run = (
         session.get(InvestigationRecord, proposal.investigation_id)
         if proposal.investigation_id
         else None
     )
+    return About(
+        subject=f"{case.id}, {case.status}, "
+        f"difference {in_rupees(case.difference_paise)}",
+        reason=plain(case.reason),
+        explanation=plain(run.explanation) if run and run.explanation else None,
+    )
+
+
+def about_dispute(session: Session, proposal: Proposal, dispute_id: str) -> About:
+    dispute = session.get_one(Dispute, dispute_id)
+    run = (
+        session.get(DisputeRunRecord, proposal.dispute_run_id)
+        if proposal.dispute_run_id
+        else None
+    )
+    content = json.loads(proposal.content) if proposal.content else {}
+    complaint = (dispute.reason or "no reason given").replace("_", " ").lower()
+    answer_by = dispute.respond_by.astimezone(IST)
+    return About(
+        subject=dispute.id,
+        reason=f"The customer says: {complaint}. "
+        f"Answer by {answer_by:%d %b %Y, %H:%M} in India",
+        explanation=plain(run.why) if run and run.why else None,
+        # All of it, because this is what the bank will get.
+        words=plain(content["summary"], limit=5_000) if content else None,
+        files=tuple(str(file["record_id"]) for file in content.get("files", [])),
+    )
+
+
+def review(session: Session, proposal_id: UUID) -> str:
+    proposal = session.get_one(Proposal, proposal_id)
+    decision = session.get(GuardDecision, proposal_id)
+    what = about(session, proposal)
     lines = [
         f"Proposal {proposal.id}",
         f"  Action:   {plain(proposal.action)}",
         f"  Amount:   {in_rupees(proposal.amount_paise)}",
         f"  Payment:  {plain(proposal.payment_id)}",
         f"  Goes to:  {plain(proposal.destination or 'no money moves')}",
-        f"  Case:     {case.id}, {case.status}, "
-        f"difference {in_rupees(case.difference_paise)}",
-        f"  Reason:   {plain(case.reason)}",
+        f"  About:    {what.subject}",
+        f"  Reason:   {what.reason}",
         f"  Guard:    {plain(decision.reason) if decision else 'not checked yet'}",
         "  Evidence:",
         *(f"    - {evidence(session, ref)}" for ref in proposal.evidence_ids),
     ]
-    if run is not None:
-        lines.append(f"  The agent says: “{plain(run.explanation or 'nothing')}”")
+    if what.words is not None:
+        lines.append(f"  The bank will read: {what.words}")
+        lines.append(f"  With these files: {', '.join(what.files) or 'none'}")
+    if what.explanation is not None:
+        lines.append(f"  The agent says: “{what.explanation}”")
     lines.append(f"  Code to approve exactly this: {code_for(proposal)}")
     return "\n".join(lines)
 
@@ -160,10 +213,25 @@ def evidence(session: Session, record_id: str) -> str:
             f"{payment.id}: payment of {in_rupees(payment.amount_paise)} "
             f"for {plain(payment.order_id)}, {payment.created_at:%d %b %Y %H:%M}"
         )
+    record = session.get(ProofRecord, record_id)
+    if record is not None:
+        return f"{record.id}: {record.kind}, {describe(record)}"
     return f"{plain(record_id)}: NOT FOUND"
 
 
-def plain(text: str | None) -> str:
+def describe(record: ProofRecord) -> str:
+    """A record's details in one line, with amounts in rupees."""
+    parts = [f"{record.happened_at.astimezone(IST):%d %b %Y, %H:%M}"]
+    for name, value in record.details.items():
+        label, _, unit = name.rpartition("_")
+        if unit == "paise":
+            parts.append(f"{label.replace('_', ' ')}: {in_rupees(int(value))}")
+        else:
+            parts.append(f"{name.replace('_', ' ')}: {value}")
+    return plain("; ".join(parts))
+
+
+def plain(text: str | None, limit: int = 300) -> str:
     """One line with nothing hidden, so outside text can't fake part of the review."""
     shown = " ".join(str(text).split())
-    return "".join(c if c.isprintable() else "?" for c in shown)[:300]
+    return "".join(c if c.isprintable() else "?" for c in shown)[:limit]
