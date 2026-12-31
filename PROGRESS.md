@@ -4,6 +4,9 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Phases 7 to 11 are on `main`
+- `main` had four commits from the user's “OppsLab” session: a second dispute agent in `oppslab/`. They were merged, and nothing of either version was removed.
+
 ### Phase 11. Submitting disputes: built, real test dispute still to do
 - The guard holds every answer to a bank. A person approves the exact words and files, then `oppslab-submit` sends them. Replies are saved as drafts first.
 - Run once with the real commands against the fake Razorpay: one dispute went from open to under review, and one was accepted, each with a recorded approval.

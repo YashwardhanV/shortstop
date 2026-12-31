@@ -9,13 +9,29 @@ Shortstop explains why a payment settlement doesn't match the books, proposes a 
 1. No real model has been run, so there are no scores for either agent.
 2. No refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
-The next step is the user's: add `ANTHROPIC_API_KEY`, then run the **Score** workflow. What Claude can still do without the user is under “Ideas” in `TODO.md`.
+The next step is the user's: say which OppsLab to keep. They will add `ANTHROPIC_API_KEY` later, and then the **Score** workflow can run. What Claude can still do without the user is under “Ideas” in `TODO.md`.
 
 ## Branches
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: Phases 0 to 6. Phases 7 to 11 go there when the user says so.
+- `main`: the same, since 2026-12-31. New work goes there only when the user says so.
+- `claude/charming-gauss-vyfmvv`: the other session's branch, see below. It is on `main` too.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
+
+## There are two OppsLabs
+
+Two sessions built the dispute agent at the same time, and `main` has both. They share no code and no tables. Don't add features to either before the user has chosen.
+
+| | `src/oppslab/` (this session) | `oppslab/` (the “OppsLab” session) |
+|---|---|---|
+| Phases | 9 to 11: advises, drafts, asks a person, submits | 9 and 10: advises and drafts |
+| Guard, approvals, database | Shortstop's | None; its own database on port 5434 |
+| Code can overrule wrong advice | Yes | No |
+| Test disputes | 100, mostly settled by the records | 100, and 57 of them need the chats and notes to be read |
+| Rulebook | From summaries, all unconfirmed | Mostly names Razorpay's evidence guide, with real dispute codes |
+| Receipt for UPI disputes from 25 November 2026 | Required | Not there; that session found no source for it |
+
+The second column comes from its README, not from a review of its code. Its checks run with `make check` inside `oppslab/`, and its workflow is **OppsLab score**. The **Score** workflow here runs the version in `src/oppslab/`.
 
 ## How a case flows
 

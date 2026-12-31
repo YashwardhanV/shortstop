@@ -20,7 +20,7 @@ flowchart TD
     G -- Block --> X[Stopped]
     G -- Hold --> P[A person approves]
     G -- Allow --> R
-    P --> R[The executor sends the refund<br>Only it has the payment key]
+    P --> R[The executor sends the refund<br>It has no model]
 ```
 
 The model can only suggest. It never states an amount, never sees a payment key, and can't reach the payment system.
@@ -216,7 +216,12 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 ## OppsLab
 
-The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
+**There are two versions of it for now.** They were built side by side, and the plan is to keep one.
+
+- [`src/oppslab`](src/oppslab/README.md) shares Shortstop's guard, approvals and database. It is described here.
+- [`oppslab`](oppslab/README.md) is a separate project. It only advises and drafts, but its test disputes are harder, because most of them turn on what people wrote.
+
+The version in `src/oppslab` has its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
 
 Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 16, and 4 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 

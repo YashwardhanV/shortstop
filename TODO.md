@@ -4,8 +4,8 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Say when Phases 7 to 11 may go on `main`.
-- [ ] Add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
+- [ ] Choose which OppsLab to keep. `HANDOFF.md` compares them. Claude suggests keeping `src/oppslab/`, because it can submit answers safely, and moving the other one's harder disputes and rulebook into it.
+- [ ] Later, as the user said: add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
@@ -42,6 +42,7 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Phases 9 to 11. OppsLab, still open
 
+- [ ] Find a source for the receipt rule (UPI disputes from 25 November 2026), or drop it. The other session looked and found none.
 - [ ] Read the original sources of the rulebook (Razorpay's evidence guide and NPCI circular OC 240/2026-27), correct the rules and set `confirmed = true`.
 - [ ] Import the five disputes of a real Razorpay test account, and map its reason codes to our reasons.
 - [ ] Score the dispute agent on `practice`: the **Score** workflow with `oppslab`. Then fix what it shows, and score the 70 locked ones once.
