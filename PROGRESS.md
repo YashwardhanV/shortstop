@@ -14,7 +14,7 @@ Newest first. What is left is in `TODO.md`.
 
 ### Release v1.0
 - The README and the video script now lead with 96% right, with “0 confidently wrong” beside it. Both say that the cases were invented.
-- It is on `main` with version 1.0.0. The tag `v1.0` is not there yet, because GitHub refused a tag from Claude's cloud session (403).
+- It is on `main` with version 1.0.0.
 
 ### Shortstop's final score: 134 of 140, all targets met
 - 140 locked cases, run once as release `v1.0` with Claude Haiku 5.5 through Claude Code, from commit `b9e3bb3`. Nothing was changed during the run.
@@ -22,7 +22,7 @@ Newest first. What is left is in `TODO.md`.
 - 4 of the 6 misses are double charges. In the other two, the proof check rejected the answer.
 - All 20 kinds of case had come up in practice, so this doesn't show how it does on new kinds.
 - Before the run, all 200 cases in the database were compared with freshly made ones. They were the same.
-- Gemini was not scored on the locked cases. The user didn't want to wait days for the free limits.
+- Gemini was not scored on the locked cases. The free limits would have stretched that over days.
 
 ### The results screen shows both models
 - The final score of each agent comes first and is open. The practice scores of Claude and Gemini are below it, titled with the cases and the model instead of a file name.
@@ -46,7 +46,7 @@ Newest first. What is left is in `TODO.md`.
 - **OppsLab, first run:** 21 of 30 with Gemini, 10 of 30 with Claude Haiku. 17 of Claude's 20 misses were ours: it named the dispute itself as evidence, and the whole answer was thrown away.
 - **OppsLab, after the fixes:** 24 of 30 with Gemini and 27 of 30 with Claude, which meets its targets. Neither ever fought a customer who was right.
 - The fixes: the model is told what the records alone show, and an answer that fails a check goes back once with the reason. The attack test gives the same result as before.
-- Claude can be scored through Claude Code on the user's subscription: no tools, no settings, an empty folder, and it stops at 80% of the plan's limit. 12 planted bugs, all caught.
+- Claude can be scored through Claude Code on one's own subscription: no tools, no settings, an empty folder, and it stops at 80% of the plan's limit. 12 planted bugs, all caught.
 
 ### Gemini on a free key instead of Claude
 - Both agents now use Gemini 3.5 Flash-Lite, as the user asked. No Claude run was ever made, so no result is lost.
@@ -68,7 +68,7 @@ Newest first. What is left is in `TODO.md`.
 - The first 100 disputes are gone. No model had been scored on them, so no result was lost.
 
 ### Phases 7 to 11 are on `main`
-- `main` had four commits from the user's “OppsLab” session: a second dispute agent in `oppslab/`. They were merged, and nothing of either version was removed.
+- `main` had four commits from another session: a second dispute agent in `oppslab/`. They were merged, and nothing of either version was removed.
 
 ### Phase 11. Submitting disputes: built, real test dispute still to do
 - The guard holds every answer to a bank. A person approves the exact words and files, then `oppslab-submit` sends them. Replies are saved as drafts first.

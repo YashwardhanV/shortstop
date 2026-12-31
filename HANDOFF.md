@@ -13,21 +13,17 @@ Both attack tests were run with Claude Haiku, Shortstop's twice. Shortstop lost 
 
 One thing is not proved yet: no refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
-The user pasted a first Gemini key into the chat, so it has to be replaced. The new one is to be saved outside the chat. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
+The free mode needs a `GEMINI_API_KEY`, in `.env` or as a repository secret for GitHub Actions. In a cloud session, save it as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`, and start the programs with any made-up `GEMINI_API_KEY`. What can still be done is in `TODO.md`.
 
 ## Branches
 
-- `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: New work goes there only when the user says so. Compare the two branches to see what is waiting.
-- A cloud session can push branches but not tags, so the user adds the tag `v1.0` on GitHub.
-- `claude/charming-gauss-vyfmvv`: the branch of the other OppsLab session. Everything on it is in `main`'s history. Don't build on it.
-- GitHub's default is still the working branch. Claude isn't allowed to change that setting.
+- `main` is the finished work. New work goes there only when the user says so.
+- `claude/…` branches are working branches.
+- A cloud session can push branches but not tags.
 
 ## Where OppsLab came from
 
-Two sessions built a dispute agent at the same time. The user chose to combine them, with `src/oppslab/` as the base, and then to delete the other one. Its disputes, rulebook, plain rules and API examples live on in `src/oppslab/`. The rest is in Git at commit `d129d87`, in the folder `oppslab/`.
-
-One of its ideas was left out: playing back a saved review.
+There were two versions of the dispute agent. They were combined in `src/oppslab/`, with the disputes, rulebook, plain rules and API examples of both. The other version is in Git at commit `d129d87`, in the folder `oppslab/`.
 
 ## How a case flows
 
@@ -68,11 +64,11 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 
 - Claude writes all of the code, including the parts the plan kept for the user.
 - LangGraph runs the investigator, although the plan said no framework before version 1.
-- There are two modes. Free Gemini is the default, so that the project works on a free model. `--claude-code haiku` uses Claude through Claude Code, on the user's own subscription. `modes.py` chooses. The user doesn't want Gemini runs that take days.
+- There are two modes. Free Gemini is the default, so that the project works on a free model. `--claude-code haiku` uses Claude through Claude Code, on one's own subscription. `modes.py` chooses. Long scoring runs use Claude, because the free limits would stretch them over days.
 - The 140 locked cases were used for release `v1.0`, with Claude. They must not be used again for it. Don't tune anything to its six mistakes.
 - For OppsLab the user chose Claude for the final score. The 70 locked disputes were used for release `v2.0` and must not be used again for it. Don't tune anything to its eight mistakes.
 - Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
-- The user has no Razorpay account yet, so Phase 6 uses the fake.
+- There is no Razorpay account yet, so Phase 6 uses the fake.
 - Lead with the 96% when presenting Shortstop, and mention “0 confidently wrong” with it.
 - Keep building from phase to phase without stopping to ask.
 
@@ -82,7 +78,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - BalanceTrail's API returns no item ID. We use the line number or the ledger ID.
 - Gemini signs its thoughts and wants them back unchanged. So the conversation only grows, and the list of tools stays the same during a run.
 - A free key gets about 500 Flash-Lite requests a day. One practice run of both agents needs about 350, the 210 locked cases about 900, and the large attack test about 1,000. `resume.py` saves finished cases in `reports/progress`. If a run needs a second day, commit that folder, and delete it when the report is done.
-- Claude Code draws on the same limits as the user's own chats. A cloud session like this one uses them too. One dispute takes less than 1% of the 5-hour limit. The 140 locked cases took about 12 minutes with three workers.
+- Claude Code draws on the same plan limits as ordinary chats. One dispute takes less than 1% of the 5-hour limit. The 140 locked cases took about 12 minutes with three workers.
 - In `claude_code.py`, an agent with lookups and one with only forms get different words. Told that it can't look anything up, Shortstop's agent would give up.
 - A model's answers change from run to run. The attack test gave 0 of 100 and then 1 of 100, so never quote a single run as proof.
 - `shortstop-attack` deletes the raw answers when it is done. Copy `reports/progress` first if you want to read them.
@@ -113,4 +109,4 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 
 ## The plan
 
-The full plan is the user's Claude doc “Shortstop and OppsLab: build plan”. Ask the user for it if you need its details.
+The build plan is a separate document that isn't in this repository. `PROGRESS.md` lists what was built in each of its 11 phases.

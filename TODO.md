@@ -4,7 +4,7 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Delete the Gemini key that was pasted into the chat, at aistudio.google.com. Create a new one only if you want to use the free mode again. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
+- [ ] For the free mode, create a Gemini key at aistudio.google.com and put it in `.env`.
 - [ ] Add the tag `v1.0`: on GitHub, Releases, “Draft a new release”, tag `v1.0`, target `main`, then publish.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
@@ -30,7 +30,7 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Offer the seven read-only tools as an MCP server.
 - [ ] Record runs in Langfuse.
 - [ ] Add a font with Hindi letters, so that records in Hindi can go to the bank as files.
-- [ ] Search the shop's policies with pgvector. The user's other chat suggested it, but each shop has one short policy today.
+- [ ] Search the shop's policies with pgvector. Not needed yet, because each shop has one short policy.
 
 ## Phase 8. Release, still open
 
