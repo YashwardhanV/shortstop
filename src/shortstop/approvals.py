@@ -128,6 +128,7 @@ class About:
     explanation: str | None
     # The message or note that the advice rests on, when the records say otherwise.
     rests_on: str | None = None
+    rests_on_id: str | None = None
     # The exact reply to the bank, and the records whose pictures go with it.
     words: str | None = None
     files: tuple[str, ...] = ()
@@ -168,6 +169,7 @@ def about_dispute(session: Session, proposal: Proposal, dispute_id: str) -> Abou
         rests_on=(
             evidence(session, run.explained_by) if run and run.explained_by else None
         ),
+        rests_on_id=run.explained_by if run else None,
         # All of it, because this is what the bank will get.
         words=plain(content["summary"], limit=5_000) if content else None,
         files=tuple(str(file["record_id"]) for file in content.get("files", [])),
@@ -219,7 +221,8 @@ def evidence(session: Session, record_id: str) -> str:
     if payment is not None:
         return (
             f"{payment.id}: payment of {in_rupees(payment.amount_paise)} "
-            f"for {plain(payment.order_id)}, {payment.created_at:%d %b %Y %H:%M}"
+            f"for {plain(payment.order_id)}, "
+            f"{payment.created_at.astimezone(IST):%d %b %Y, %H:%M} in India"
         )
     record = session.get(ProofRecord, record_id)
     if record is not None:

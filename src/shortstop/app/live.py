@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from oppslab.models import Dispute, DisputeRunRecord, ProofFile
 from oppslab.propose import cited_in
 from oppslab.rulebook import IST, complaint
+from shortstop.app.proof_text import proof
 from shortstop.app.views import (
     ApprovalView,
     CaseView,
@@ -27,7 +28,7 @@ from shortstop.app.views import (
     RunView,
     StepView,
 )
-from shortstop.approvals import about, approve, code_for, evidence, plain, reject
+from shortstop.approvals import about, approve, code_for, plain, reject
 from shortstop.models import (
     AuditEvent,
     GuardDecision,
@@ -207,7 +208,7 @@ def run_view(session: Session, record: InvestigationRecord) -> RunView:
             FindingView(
                 cause=finding.cause,
                 amount_paise=finding.amount_paise,
-                evidence=[evidence(session, ref) for ref in finding.evidence_ids],
+                evidence=[proof(session, ref) for ref in finding.evidence_ids],
             )
             for finding in findings
         ],
@@ -241,10 +242,10 @@ def dispute_run_view(session: Session, run: DisputeRunRecord) -> DisputeRunView:
         stop_reason=run.stop_reason,
         detail=plain(run.detail) if run.detail else None,
         why=plain(run.why) if run.why else None,
-        rests_on=evidence(session, run.explained_by) if run.explained_by else None,
+        rests_on=proof(session, run.explained_by) if run.explained_by else None,
         missing=run.missing,
         reply=plain(run.reply, limit=5_000) if run.reply else None,
-        evidence=[evidence(session, ref) for ref in cited],
+        evidence=[proof(session, ref) for ref in cited],
         steps=dispute_steps(run.steps),
         proposals=[proposal_view(session, proposal) for proposal in proposals],
     )
@@ -344,9 +345,9 @@ def approval_view(session: Session, proposal: Proposal) -> ApprovalView:
         destination=plain(proposal.destination) if proposal.destination else None,
         guard_reason=plain(decision.reason),
         reason=what.reason,
-        evidence=[evidence(session, ref) for ref in proposal.evidence_ids],
+        evidence=[proof(session, ref) for ref in proposal.evidence_ids],
         explanation=what.explanation,
-        rests_on=what.rests_on,
+        rests_on=proof(session, what.rests_on_id) if what.rests_on_id else None,
         words=what.words,
         pictures=pictures(session, proposal),
         code=code_for(proposal),

@@ -70,6 +70,11 @@ h2,h3{letter-spacing:-.015em!important}
 .what b{display:block;line-height:1.35;font-weight:600}
 .what span{color:#9aa6b8;font-size:.95rem}
 .strip{height:3px;border-radius:2px}
+[data-testid=stText]{font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+[class*=st-key-proof_]{padding-bottom:.3rem}
+[class*=st-key-small_] [data-testid=stText]{font-size:.85rem}
+[class*=st-key-small_] [data-testid=stText],
+[class*=st-key-small_] [data-testid=stText] *{color:#9aa6b8!important}
 @media(max-width:640px){.stMainBlockContainer{padding-top:3.4rem}}
 </style>"""
 

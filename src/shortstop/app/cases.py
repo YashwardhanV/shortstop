@@ -22,6 +22,7 @@ from shortstop.app.views import (
     CaseView,
     DisputeRunView,
     DisputeView,
+    ProofView,
     ProposalView,
     RunView,
     StepView,
@@ -61,10 +62,11 @@ def show_cases(store: Store) -> None:
         show_list(items)
         return
     asked = next((view for view in held if view.final), None)
+    case = next((case for case in cases if case.id == item.id), None)
     if asked is not None:
         queue = [item.id for item in items if item.group == Group.APPROVE]
         place = f"{queue.index(item.id) + 1} of {len(queue)} to approve"
-        show_question(store, asked, place)
+        show_question(store, asked, place, case)
     else:
         if st.button("All cases", icon=":material/arrow_back:", type="tertiary"):
             close()
@@ -72,7 +74,7 @@ def show_cases(store: Store) -> None:
         dispute = next(dispute for dispute in disputes if dispute.id == item.id)
         show_dispute(dispute, decided, asked)
         return
-    case = next(case for case in cases if case.id == item.id)
+    assert case is not None
     show_case(store, case, held, decided, asked)
 
 
@@ -158,7 +160,9 @@ def show_row(item: Item) -> None:
 # --- One big question ---------------------------------------------------------------
 
 
-def show_question(store: Store, view: ApprovalView, place: str) -> None:
+def show_question(
+    store: Store, view: ApprovalView, place: str, case: CaseView | None
+) -> None:
     amount = in_rupees(view.amount_paise)
     question, meaning, yes = {
         Action.REFUND_ONE_PAYMENT: (
@@ -195,12 +199,12 @@ def show_question(store: Store, view: ApprovalView, place: str) -> None:
         # Nobody should be able to send words that they haven't scrolled past.
         if view.words is None:
             decide(store, view, yes, "No", later=True)
-    show_what_is_sent(view)
+    show_what_is_sent(view, case)
     if view.words is not None:
         decide(store, view, yes, "No", later=True)
 
 
-def show_what_is_sent(view: ApprovalView) -> None:
+def show_what_is_sent(view: ApprovalView, case: CaseView | None) -> None:
     if view.words is not None:
         st.caption("The bank will read")
         st.code(view.words, language=None, wrap_lines=True)
@@ -211,11 +215,14 @@ def show_what_is_sent(view: ApprovalView) -> None:
         st.caption("The money goes back to the original payment")
         st.code(view.destination, language=None)
     st.caption("Why it was opened")
-    st.code(view.reason, language=None, wrap_lines=True)
-    show_evidence(view.evidence)
+    if case is not None:
+        st.write(what_happened(case))
+    else:
+        st.text(view.reason)
+    show_evidence(view.evidence, view.proposal_id)
     if view.rests_on:
         st.warning("The records alone say otherwise. This rests on what was typed:")
-        st.code(view.rests_on, language=None, wrap_lines=True)
+        show_proof(view.rests_on, f"rests_{view.proposal_id}")
     if view.explanation:
         st.caption("In the model's own words. Check them against the proof")
         st.code(view.explanation, language=None, wrap_lines=True)
@@ -287,7 +294,7 @@ def show_case(
                     f"{in_rupees(view.amount_paise)}"
                 )
                 st.caption("From an earlier investigation")
-                show_what_is_sent(view)
+                show_what_is_sent(view, None)
                 decide(store, view, "Approve", "Reject")
     if run is not None:
         show_steps(run.steps, run.model)
@@ -349,7 +356,7 @@ def show_answer(
             draw.strip(finding.cause)
             st.subheader(CAUSES.get(finding.cause, "Unknown cause"))
             if fix is None:
-                show_evidence(finding.evidence)
+                show_evidence(finding.evidence, f"{run.id}_{number}")
                 continue
             show_fix(store, fix, finding.evidence, waits, decided)
     if run.findings:
@@ -365,7 +372,7 @@ def show_answer(
 def show_fix(
     store: Store,
     fix: ProposalView,
-    evidence: Sequence[str],
+    evidence: Sequence[ProofView],
     waits: dict[str, ApprovalView],
     decided: dict[str, str],
 ) -> None:
@@ -374,7 +381,7 @@ def show_fix(
     )
     st.write(f"**{in_rupees(fix.amount_paise)}.** {todo}")
     view = waits.pop(fix.id, None)
-    show_evidence(view.evidence if view else evidence)
+    show_evidence(view.evidence if view else evidence, fix.id)
     if view is not None:
         decide(store, view, "Approve", "Reject")
         return
@@ -397,9 +404,28 @@ def show_no_answer(run: RunView) -> None:
     st.code(run.detail or run.stop_reason, language=None, wrap_lines=True)
 
 
-def show_evidence(evidence: Sequence[str]) -> None:
+def show_evidence(evidence: Sequence[ProofView], name: str) -> None:
     st.caption("Proof, read from the records")
-    st.code("\n".join(evidence) or "None was given.", language=None, wrap_lines=True)
+    if not evidence:
+        st.write("None was given.")
+    for number, proof in enumerate(evidence):
+        show_proof(proof, f"{name}_{number}")
+
+
+def show_proof(proof: ProofView, name: str) -> None:
+    """Our sentence, then the ID, and what somebody typed in a box of its own.
+
+    `st.text` shows plain text, so an ID from a visitor's file can't become a link.
+    """
+    with st.container(key=f"proof_{name}", gap="xxsmall"):
+        st.text(proof.says)
+        with st.container(key=f"small_{name}"):
+            st.text(proof.id)
+        if proof.typed is not None:
+            st.code(proof.typed, language=None, wrap_lines=True)
+        if proof.record is not None:
+            with st.expander("The full record"):
+                st.code(proof.record, language=None, wrap_lines=True)
 
 
 def show_steps(steps: Sequence[StepView], model: str) -> None:
@@ -471,7 +497,7 @@ def show_dispute(
             st.caption("Code checked every number, date and ID in it")
             st.code(run.reply, language=None, wrap_lines=True)
         if run.evidence:
-            show_evidence(run.evidence)
+            show_evidence(run.evidence, dispute.id)
     if run is not None:
         show_steps(run.steps, run.model)
         show_log(run.proposals)
@@ -492,7 +518,7 @@ def show_advice(run: DisputeRunView) -> None:
         st.code(run.detail, language=None, wrap_lines=True)
     if run.rests_on:
         st.caption("The other records say otherwise. The advice rests on these words")
-        st.code(run.rests_on, language=None, wrap_lines=True)
+        show_proof(run.rests_on, "rests")
     if run.why:
         st.caption("In the model's own words")
         st.code(run.why, language=None, wrap_lines=True)

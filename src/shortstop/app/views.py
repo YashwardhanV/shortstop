@@ -45,10 +45,20 @@ class StepView(View):
     body: str
 
 
+class ProofView(View):
+    """One record: a sentence of our own, and apart from it what somebody typed."""
+
+    id: str
+    says: str
+    typed: str | None = None
+    # Everything on file, where the sentence leaves something out.
+    record: str | None = None
+
+
 class FindingView(View):
     cause: str
     amount_paise: int
-    evidence: list[str]
+    evidence: list[ProofView]
 
 
 class EventView(View):
@@ -94,10 +104,10 @@ class DisputeRunView(View):
     detail: str | None
     why: str | None
     # The message or note that the advice rests on, when the records say otherwise.
-    rests_on: str | None
+    rests_on: ProofView | None
     missing: list[str]
     reply: str | None
-    evidence: list[str]
+    evidence: list[ProofView]
     steps: list[StepView]
     proposals: list[ProposalView]
 
@@ -124,9 +134,9 @@ class ApprovalView(View):
     destination: str | None
     guard_reason: str
     reason: str
-    evidence: list[str]
+    evidence: list[ProofView]
     explanation: str | None
-    rests_on: str | None
+    rests_on: ProofView | None
     # The exact reply to a bank, and its files as PNGs in base64.
     words: str | None
     pictures: list[str]

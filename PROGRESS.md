@@ -4,6 +4,12 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The proof in plain sentences
+- “line_3KKkrfb1LI5m6k: settlement payment, ₹2,928.22 in, ₹0.00 out” is now “₹2,928.22 arrived on 12 October 2026. The payment was ₹2,999.00, less a fee of ₹70.78.”, with the ID below it. Code writes the sentences from the records, and no model is involved.
+- What a customer or a courier typed is in a box of its own, and the full record of a dispute is one click away.
+- **Found on the way:** payment times were shown in UTC without saying so. For a visitor's file with only dates, that was the day before. They are in Indian time now, also in the terminal review.
+- Eight bugs were planted in the sentences, such as calling a failed payment paid. The tests caught all eight.
+
 ### A dark theme throughout
 - The user found the yellow question screen unprofessional and asked for dark everywhere. The question is now a calm panel with a small amber label, “Can't be undone”.
 - The bars got new, muted colours, checked for colour-blind people on the dark background. A test keeps every label readable. There is no light theme any more.

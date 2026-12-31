@@ -24,7 +24,7 @@ https://shortstop-agent.streamlit.app runs `streamlit_app.py`. Streamlit Communi
 - Its only secret is `GEMINI_API_KEY`, in the app's settings on Streamlit. Without it only the rules run.
 - Its Postgres is started by the app and has no network address. Everything in it is gone when the app restarts, and so are the counts of the daily limit.
 - **Cases** plays `demo.json` until a visitor has files of their own.
-- The new screens are on the branch `claude/gracious-bohr-3g15vr`. The live demo shows the old six until that branch is on `main`.
+- The three new screens went to `main` on 2026-12-31. Nobody has opened them on Streamlit's host yet.
 
 ## Branches
 
@@ -49,7 +49,7 @@ BalanceTrail mismatch
   -> executor.py         sends refunds; it holds the Razorpay key and has no model
 ```
 
-`pipeline.py` runs a case from the rules to the guard. `progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests. `app/` has the three screens (Start, Cases, Results): `main.py` is the shell and the results, `cases.py` the list and the pages, `worklist.py` decides what needs a person and splits a payment into the pieces of its bar, and `draw.py` holds all the HTML and CSS. `live.py` reads Postgres, `demo.py` plays `demo.json`, and `record.py` makes that file.
+`pipeline.py` runs a case from the rules to the guard. `progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests. `app/` has the three screens (Start, Cases, Results): `main.py` is the shell and the results, `cases.py` the list and the pages, `worklist.py` decides what needs a person and splits a payment into the pieces of its bar, `proof_text.py` writes the proof in plain sentences, and `draw.py` holds all the HTML and CSS. `live.py` reads Postgres, `demo.py` plays `demo.json`, and `record.py` makes that file.
 
 OppsLab is in `src/oppslab/` with its own README. It shares Shortstop's guard, approvals, database and `answers` schema.
 
@@ -105,8 +105,10 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - `proof_record` holds every kind of record. Its shapes are in `records.py`, and a new kind also needs the check in a migration.
 - Migration `s009` refuses a database with the first test disputes in it. Use an empty one.
 - A payment that is in dispute can't be refunded, and the other way round. Both are in `within_payment` in the guard.
-- In the screens, show outside text only with `st.code`. As Markdown it could fake a message or load a picture. `draw.py` is the only place that writes HTML, and it gets only our own labels and amounts.
+- In the screens, show outside text only with `st.code`, or with `st.text` for an ID inside a proof sentence. As Markdown it could fake a message or load a picture. `draw.py` is the only place that writes HTML, and it gets only our own labels and amounts.
 - The CSS in `draw.py` relies on class names of Streamlit 1.69. After an update, open the screens in a browser: the tests can't see that something covers a button.
+- A sentence in `proof_text.py` may never say more than its record. What somebody typed stays out of it, and an unknown kind of record gets no sentence of its own.
+- Show times in India. A file with only a date is saved as midnight in India, which is the day before in UTC.
 - A case can have several fixes. Never judge it by the last one.
 - Never send real customers' data with a free key. Google may use it.
 

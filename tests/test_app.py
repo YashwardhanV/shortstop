@@ -230,7 +230,11 @@ def test_everything_that_waits_can_be_approved(
         see(demo, view.about_id)
         # Exactly what is approved has to be on the page first.
         shown = [block.value for block in demo.code]
-        assert "\n".join(view.evidence) in shown
+        said = [line.value for line in demo.text]
+        for proof in view.evidence:
+            assert {proof.says, proof.id} <= set(said)
+            assert proof.typed is None or proof.typed in shown
+            assert proof.record is None or proof.record in shown
         if view.destination:
             assert view.destination in shown
 
@@ -266,13 +270,13 @@ def test_the_reviewer_of_a_reply_reads_it_before_the_buttons(demo: AppTest) -> N
     see(demo, waiting.about_id)
 
     order = [
-        getattr(element, "value", None) if element.type == "code" else element.key
+        element.key if element.type == "button" else getattr(element, "value", None)
         for element in demo.main
-        if element.type in ("code", "button")
+        if element.type in ("code", "text", "button")
     ]
     assert order.index(waiting.words) < order.index(f"yes_{waiting.proposal_id}")
     # The records alone are too weak here, so the words behind it are shown too.
-    assert waiting.rests_on in order
+    assert waiting.rests_on and waiting.rests_on.typed in order
     assert "The files (2)" in [expander.label for expander in demo.expander]
 
 
@@ -302,17 +306,19 @@ def test_each_button_stands_under_its_own_amount_and_proof(
         if view.final:
             continue
         see(demo, view.about_id)
-        amount = proof = ""
+        amount = ""
+        seen: list[str] = []
         for element in demo.main:
             if element.type == "button" and element.key == f"yes_{view.proposal_id}":
                 break
             if element.type == "markdown":
                 amount = str(getattr(element, "value", ""))
-            if element.type == "code":
-                proof = str(getattr(element, "value", ""))
+                seen = []
+            if element.type == "text":
+                seen.append(str(getattr(element, "value", "")))
 
         assert amount.startswith(f"**{in_rupees(view.amount_paise)}.**")
-        assert proof == "\n".join(view.evidence)
+        assert seen == [text for p in view.evidence for text in (p.says, p.id)]
 
 
 def test_a_rejection_needs_a_reason(demo: AppTest, recording: Snapshot) -> None:
@@ -397,6 +403,21 @@ def test_the_demo_never_loads_what_could_pay() -> None:
     found = subprocess.run([sys.executable, "-c", program], capture_output=True)
 
     assert found.stdout.decode().strip().endswith("set()"), found.stderr.decode()[-800:]
+
+
+def test_the_proof_keeps_our_words_apart_from_typed_ones(recording: Snapshot) -> None:
+    proofs = [
+        *(p for run in recording.runs for f in run.findings for p in f.evidence),
+        *(p for view in recording.waiting for p in view.evidence),
+        *(p for d in recording.disputes if d.run for p in d.run.evidence),
+    ]
+
+    assert len(proofs) > 40
+    for proof in proofs:
+        assert "NOT FOUND" not in proof.says
+        assert proof.typed is None or proof.typed not in proof.says
+        # Where the sentence leaves something out, the whole record is there.
+        assert (proof.typed is None) or (proof.record and proof.id in proof.record)
 
 
 def test_a_bar_is_escaped_and_says_its_amounts() -> None:
