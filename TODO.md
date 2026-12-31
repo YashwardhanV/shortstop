@@ -4,7 +4,6 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Say whether the proof in plain sentences (branch `claude/gracious-bohr-3g15vr`) may go to `main`.
 - [ ] Decide whether to make the video again. It still shows the old screens.
 - [ ] Run the sample files once on the live demo, to see whether Gemini finds the double charge with 12 lookups.
 - [ ] Tag `v1.1` on GitHub: Releases, “Draft a new release”, target `main`.
