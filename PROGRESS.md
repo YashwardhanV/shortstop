@@ -5,6 +5,7 @@ Newest first. What is left is in `TODO.md`.
 ## 2026-12-31
 
 ### Version 1.1: 12 lookups, and a licence
+- Released as `v1.1`. The public release was then downloaded into an empty folder and started as the README says. Every screen opened, and all 23 links between the project's files work.
 - A case may now take 12 lookups and cost 3 US cents. Before, it was 8 and 2. The money had to grow too: Gemini's dearest case with 8 lookups had already cost 1.94 cents.
 - **59 of 60 on practice with Claude Haiku**, up from 56, and never confidently wrong. All double charges were found. In the one miss, the proof check rejected the answer. This is a single run.
 - The slowest case took 46 of its 60 seconds.
