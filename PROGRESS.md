@@ -4,6 +4,12 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### A second look at “Try it”
+- About 2,400 broken files were thrown at the upload code. One kind crashed the page: a date at the very end of the calendar. It is now refused like any other bad date.
+- When something breaks, a visitor no longer sees the code of the app, only a short message.
+- The Codespaces file asked for Python 3.11 and didn't install Shortstop. It now uses 3.12 and `uv`. It has not been opened in a real Codespace.
+- The double charge in the sample files was tried with Claude Haiku. With 8 lookups it was found 2 times in 4, and with 12 it was found 4 times in 4, using 9 or 10. The limit is still 8, because the published scores were measured with it.
+
 ### The first run with real Gemini online
 - The two sample files were run on the live app with Gemini 3.5 Flash-Lite. The rules took 3 of the 7 cases. Of the other 4 it named the mistyped ID, and rightly said UNKNOWN for the deduction that nothing explains. It missed the double charge, because its 8 lookups were used up before it looked up the order. The dispute was never finished: Google returned an error halfway.
 - An error at Google is now tried again twice, after 5 and 10 seconds. Before, one such error ended the case.

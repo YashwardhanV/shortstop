@@ -6,6 +6,8 @@ maxUploadSize = 1
 gatherUsageStats = false
 
 [client]
+# Visitors get a short message, and the details stay in the log.
+showErrorDetails = "none"
 toolbarMode = "viewer"
 
 [theme]

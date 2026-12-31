@@ -218,3 +218,12 @@ def test_a_file_that_is_no_use_is_refused(content: bytes) -> None:
 )
 def test_close_means_two_edits_at_most(a: str, b: str, expected: bool) -> None:
     assert close(a, b) is expected
+
+
+@pytest.mark.parametrize("day", ["9999-12-31T23:59:59+00:00", "0001-01-01"])
+def test_a_date_at_either_end_of_the_calendar_is_refused(day: str) -> None:
+    """It fits as it is, and no longer fits once it is moved to India or back."""
+    with pytest.raises(FileProblem, match="not a date"):
+        read_books(f"{BOOKS}pay_aaaaaaaa,PAYMENT,1000,{day}\n".encode())
+    with pytest.raises(FileProblem, match="not a date"):
+        read_report(f"{REPORT}pay_1,payment,1000,20,setl_1,{day},,\n".encode())

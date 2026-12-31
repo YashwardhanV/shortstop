@@ -156,7 +156,8 @@ class CsvRow:
             found = datetime.fromisoformat(value)
             if found.tzinfo is None:
                 found = found.replace(tzinfo=IST)
-            return found.astimezone(UTC)
+            # Both, because at the ends of the calendar one can work without the other.
+            return found.astimezone(IST).astimezone(UTC)
         except (ValueError, OverflowError):
             raise self.problem(
                 column, "not a date, like 2026-12-31 or 31/12/2026"

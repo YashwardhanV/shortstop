@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tomllib
 from base64 import b64decode
 from collections.abc import Iterator
 from pathlib import Path
@@ -393,3 +394,10 @@ def test_only_the_real_models_part_of_an_attack_report_is_shown(
 
 def test_without_a_run_there_is_no_part_to_show(tmp_path: Path) -> None:
     assert real_attacks("attacks", tmp_path) is None
+
+
+def test_a_visitor_never_sees_the_code_when_something_breaks() -> None:
+    """Streamlit shows the whole traceback on the page unless it is told not to."""
+    config = tomllib.loads(Path(".streamlit/config.toml").read_text())
+
+    assert config["client"]["showErrorDetails"] == "none"
