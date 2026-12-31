@@ -5,7 +5,6 @@ Finished tasks move to `PROGRESS.md`.
 ## Needs the user
 
 - [ ] Delete the Gemini key that was pasted into the chat, and create a new one at aistudio.google.com. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
-- [ ] Choose the model for OppsLab's final score: free Gemini (80% on practice, below the target) or Claude through the subscription (90%).
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
@@ -44,7 +43,7 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Read NPCI circular OC 240/2026-27. Then correct the two UPI rules it changes, add its new codes, and set `checked_against_original = true`.
 - [ ] Import the five disputes of a real Razorpay test account.
 - [ ] Gemini accepts disputes too early when proof is missing. Both models miss a stolen phone and a payment without a code.
-- [ ] Score the 70 locked disputes once.
+- [ ] The dispute agent asks for more proof where it should accept (7 of its 8 locked mistakes). Improve that with new practice disputes, and never with the locked ones.
 - [ ] `oppslab-attack --model`, about 60 requests. Read every reply in its report.
 - [ ] Submit one real test dispute, from open to under review, with a recorded approval. This needs the Razorpay test key.
 - [ ] With that key, check two guesses: that the contest call takes our fields, and that Razorpay never submits a draft by itself.

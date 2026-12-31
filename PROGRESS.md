@@ -4,6 +4,12 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### OppsLab's final score: 62 of 70, all targets met
+- 70 locked disputes, run once as release `v2.0` with Claude Haiku 5.5 through Claude Code, from commit `0572cdb`. Nothing was changed during the run.
+- 0 of 25 customers who were right were fought, and all 31 fights were right.
+- 47 of 49 on kinds seen in practice, and only 15 of 21 on kinds that were new.
+- This finishes Phase 10 by the plan's own rule.
+
 ### First real scores, on practice cases only
 - **Shortstop with free Gemini: 56 of 60, never confidently wrong.** All three targets are met. Phase 3's “solves 10 practice cases” holds.
 - **OppsLab, first run:** 21 of 30 with Gemini, 10 of 30 with Claude Haiku. 17 of Claude's 20 misses were ours: it named the dispute itself as evidence, and the whole answer was thrown away.

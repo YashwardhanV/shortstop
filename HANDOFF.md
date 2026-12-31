@@ -4,9 +4,9 @@ Where things stand on 2026-12-31.
 
 ## In one minute
 
-Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. OppsLab, its second agent, answers payment disputes. **All 11 phases are built.** Shortstop meets its three targets on the practice cases with free Gemini (56 of 60). OppsLab gets 24 of 30 with Gemini and 27 of 30 with Claude Haiku, and its target is 85%. Two things are not proved yet:
+Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. OppsLab, its second agent, answers payment disputes. **All 11 phases are built.** Shortstop meets its three targets on the practice cases with free Gemini (56 of 60). **OppsLab's final score is 62 of 70 (89%) with Claude Haiku**, and it meets all of its targets. Two things are not proved yet:
 
-1. The locked cases have not been scored, so the final numbers don't exist yet.
+1. Shortstop's 140 locked cases have not been scored, so its final number doesn't exist yet.
 2. No refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
 The user pasted a first Gemini key into the chat, so it has to be replaced. The new one is to be saved outside the chat. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
@@ -64,6 +64,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - Claude writes all of the code, including the parts the plan kept for the user.
 - LangGraph runs the investigator, although the plan said no framework before version 1.
 - The model is Gemini on a free key, since 2026-12-31. Claude can be scored beside it through Claude Code, on the user's own subscription (`--claude-code haiku`).
+- For OppsLab the user chose Claude for the final score. The 70 locked disputes were used for release `v2.0` and must not be used again for it. Don't tune anything to its eight mistakes.
 - Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
 - The user has no Razorpay account yet, so Phase 6 uses the fake.
 - Keep building from phase to phase without stopping to ask.

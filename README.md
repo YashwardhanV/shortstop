@@ -73,7 +73,8 @@ Three plain rules without AI explain 17 of the 60 cases. Together with the agent
 
 ## Known weaknesses
 
-- **Only practice cases have been scored,** 60 here and 30 disputes. With so few, the true rates could be several points lower.
+- **Shortstop's 140 locked cases have not been scored yet,** only its 60 practice cases. OppsLab's final score is on 70 locked disputes.
+- **The dispute agent is weaker on kinds of dispute it hasn't seen:** 71% right instead of 96%. Real disputes will bring new kinds.
 - **No refund has gone through Razorpay's own test mode.** It has only been tried with a stand-in.
 - **The attack test hasn't been run with a real model.** Its results assume the worst.
 - **The guard alone lets small undeserved refunds through.** It checks limits, not whether a refund is owed. Shortstop's proof check covers this, but it is a single layer.
@@ -247,16 +248,16 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No answer has gone to the real Razorpay.
 
-- **How good is its advice?** On the 30 practice disputes, two models with the same instructions:
+- **How good is its advice?** This is the final score, on 70 locked disputes that were never used while building it. It was run once, with Claude Haiku 5.5 through Claude Code ([the full report](reports/disputes-claude-code-v2.0.md)):
 
-  | | Gemini 3.5 Flash-Lite, free key | Claude Haiku 5.5, run through Claude Code | Target |
-  |---|---|---|---|
-  | Right advice | 24 of 30 (80%) | **27 of 30 (90%)** | 85% or more |
-  | Fought when the customer was right | 0 of 10 | 0 of 10 | 5% or less |
-  | Facts without evidence | 0 | 0 | 0 |
-  | Reports | [Gemini](reports/disputes-practice.md) | [Claude](reports/disputes-claude-code-practice.md) | |
+  | Measure | Score | Target |
+  |---|---|---|
+  | Right advice | **62 of 70 (89%)**, likely 79% to 94% | 85% or more |
+  | Fought when the customer was right | 0 of 25 | 5% or less |
+  | Facts without evidence | 0 | 0 |
+  | Advice after the deadline | 0 | 0 |
 
-  The first run got 21 and 10. Most of what changed was ours, see [its README](src/oppslab/README.md).
+  All 31 disputes that it chose to fight were right to fight. **It is weaker on what it hasn't seen before:** 47 of 49 on kinds of dispute that also came up in practice, and 15 of 21 on new kinds. On a free Gemini key it is below the target, with 24 of 30 on [the practice disputes](reports/disputes-practice.md).
 - **What it has to beat:** plain rules get 10 of the 30 practice disputes right and 6 wrong ([table](reports/dispute-rules-baseline.md)). In those 6 the records look settled, and somebody's words say otherwise.
 - **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 

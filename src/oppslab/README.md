@@ -4,7 +4,7 @@ A customer asks their bank to take a payment back, and the merchant has to answe
 
 It lives in the same repository as Shortstop, so it uses the same guard, approvals and scoring instead of copies of them.
 
-**Status:** everything is built and scored on the 30 practice disputes. **The 70 locked ones have not been scored yet**, and **no answer has gone to the real Razorpay**, only to our fake.
+**Status:** built, and it meets its targets on the 70 locked disputes. **No answer has gone to the real Razorpay**, only to our fake.
 
 ## The agent
 
@@ -77,7 +77,27 @@ The attacks were written with the checks in view, so this shows which tricks are
 
 To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `GEMINI_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
 
-### The scores so far
+### The final score
+
+70 locked disputes, run once on 31 December 2026 with Claude Haiku 5.5 through Claude Code ([the full report](../../reports/disputes-claude-code-v2.0.md)). Nothing was changed during the run or because of it.
+
+| | Right |
+|---|---|
+| **All 70** | **62 (89%), likely 79% to 94%** |
+| Kinds of dispute that also came up in practice | 47 of 49 (96%) |
+| Kinds that are only in the locked set | 15 of 21 (71%) |
+| “I was charged twice” | 17 of 17 |
+| “It never arrived” | 15 of 17 |
+| “I never got my refund” | 17 of 18 |
+| “That wasn't me” | 13 of 18 |
+
+- **It never fought a customer who was right** (0 of 25), and all 31 fights it chose were right.
+- **7 of its 8 mistakes are the same one:** the customer was right, and it asked for more proof instead of accepting. That costs time and not money.
+- **The other mistake:** it accepted once where the bank and the refund record disagreed. A person would have had to stop that one.
+- **New kinds are its weak spot.** Real disputes will bring more of them than this set does.
+- Whoever wrote the checks had seen all the kinds of dispute, so even this score flatters a little.
+
+### How it got there
 
 The 30 practice disputes, with the same instructions for both models:
 
