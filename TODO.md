@@ -4,7 +4,8 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Choose which OppsLab to keep. `HANDOFF.md` compares them. Claude suggests keeping `src/oppslab/`, because it can submit answers safely, and moving the other one's harder disputes and rulebook into it.
+- [ ] Agree to delete the folder `oppslab/` and its two workflows. Everything it had that is still needed is in `src/oppslab/`.
+- [ ] Say when the combined OppsLab may go on `main`.
 - [ ] Later, as the user said: add the repository secret `ANTHROPIC_API_KEY` (Settings → Secrets and variables → Actions). It unlocks the three real-model runs below.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
@@ -31,6 +32,7 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Offer the seven read-only tools as an MCP server.
 - [ ] Record runs in Langfuse.
 - [ ] Add a font with Hindi letters, so that records in Hindi can go to the bank as files.
+- [ ] Give the dispute agent one second try when code throws its reply out. The other version did. Worth it if the first real score shows many thrown-out replies.
 - [ ] Search the shop's policies with pgvector. The user's other chat suggested it, but each shop has one short policy today.
 
 ## Phase 8. Release, still open
@@ -42,9 +44,8 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Phases 9 to 11. OppsLab, still open
 
-- [ ] Find a source for the receipt rule (UPI disputes from 25 November 2026), or drop it. The other session looked and found none.
-- [ ] Read the original sources of the rulebook (Razorpay's evidence guide and NPCI circular OC 240/2026-27), correct the rules and set `confirmed = true`.
-- [ ] Import the five disputes of a real Razorpay test account, and map its reason codes to our reasons.
+- [ ] Read NPCI circular OC 240/2026-27. Then correct the two UPI rules it changes, add its new codes, and set `checked_against_original = true`.
+- [ ] Import the five disputes of a real Razorpay test account.
 - [ ] Score the dispute agent on `practice`: the **Score** workflow with `oppslab`. Then fix what it shows, and score the 70 locked ones once.
 - [ ] Run the **Attack** workflow. It covers the 20 dispute attacks too. Read every reply in its report.
 - [ ] Submit one real test dispute, from open to under review, with a recorded approval. This needs the Razorpay test key.

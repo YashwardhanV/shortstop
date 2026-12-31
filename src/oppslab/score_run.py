@@ -14,9 +14,8 @@ from oppslab.agent import PROMPT_VERSION, handle_dispute, opening
 from oppslab.facts import unproved_facts
 from oppslab.models import Dispute, DisputeAnswer
 from oppslab.pipeline import save
-from oppslab.rulebook import load_rulebook
+from oppslab.rulebook import Choice, load_rulebook
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
-from oppslab.testdata import Choice
 from oppslab.tools import DisputeToolbox
 from shortstop.claude import ClaudeModel
 from shortstop.config import Settings

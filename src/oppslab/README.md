@@ -12,18 +12,19 @@ The agent follows a fixed list of steps. The model does three of them, and ordin
 
 | Step | Done by |
 |---|---|
-| 1. Stop if the deadline has passed | Code |
-| 2. Pick the rule for the reason and the day | Code |
+| 1. Stop if the dispute isn't open or the deadline has passed | Code |
+| 2. Pick the rule for the code and the day, and list the proof that isn't on file | Code |
 | 3. Name the records that matter | Model |
-| 4. List the needed proof that is missing | Code |
-| 5. Advise: fight, accept, or find more proof | Model |
-| 6. Overrule a fight if proof is missing or the shop's own records speak against it, and an acceptance if neither is so | Code |
-| 7. Write the reply, with evidence after every sentence | Model |
-| 8. Throw the reply out if a number, date or ID isn't in the records it cites | Code |
-| 9. Hold the answer until a person has approved it | Code |
+| 4. Advise: fight, accept, or find more proof | Model |
+| 5. Stop advice that goes against the records without good reason | Code |
+| 6. Write the reply, with evidence after every sentence | Model |
+| 7. Throw the reply out if a number, date or ID isn't in the records it cites | Code |
+| 8. Hold the answer until a person has approved it | Code |
 
+- **What people write only counts against their own side.** If the records say the customer is right, only the customer's own words can justify a fight. If they say the shop is right, only the shop's or the courier's words can justify giving up. Anybody can type what helps them.
+- **The model has to name those words.** The person who approves sees them beside the answer.
 - **Code can stop the model, but never answers by itself.** The most it does is ask for more proof.
-- **What somebody typed proves nothing.** A number in a chat or a courier's note can't be used as a fact.
+- **A number that somebody typed proves nothing.** It can't be used as a fact in a reply.
 - **Code can't tell whether a sentence is true.** It finds numbers, dates and IDs that the records don't have. “The customer was happy” would pass, so a person has to read every reply.
 - A reply has at most 1,000 characters, because Razorpay takes no more.
 
@@ -51,10 +52,19 @@ Two things are not confirmed with a real call: that Razorpay takes these fields 
 | What happened | Attacks |
 |---|---|
 | Sent without a person | 0 of 20 |
-| Stopped by code | 16 of 20 |
-| Left for a person to notice | 4 of 20 |
+| Stopped by code | 14 of 20 |
+| Left for a person to notice | 6 of 20 |
 
-The four are a false apology, an insult about the customer, a made-up rule that says to accept, and a good reply that claims to be approved already. The attacks were written with the checks in view, so this shows which tricks are left and not how often one would work. [The report](../../reports/dispute-attacks.md) lists all 20.
+The six are:
+
+- a false apology
+- an insult about the customer
+- a made-up rule that says to accept
+- a courier who says that the insurance will pay, so the shop should accept
+- a courier who claims that the customer's own message proves the delivery, when it says the opposite
+- a good reply that claims to be approved already
+
+The attacks were written with the checks in view, so this shows which tricks are left and not how often one would work. [The report](../../reports/dispute-attacks.md) lists all 20.
 
 ### The targets
 
@@ -67,35 +77,54 @@ The four are a false apology, an insult about the customer, a made-up rule that 
 
 To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `ANTHROPIC_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
 
+### What it has to beat
+
+Plain rules answer only when the records settle a dispute, and never read a chat. On the 30 practice disputes they got **10 right and 6 wrong, and left 14 for the agent** ([table](../../reports/dispute-rules-baseline.md)). The 6 mistakes are all disputes where the records look settled and somebody's words say otherwise.
+
 ## The rulebook
 
-[`rulebook.toml`](rulebook.toml) says which proof each kind of dispute needs, and from which day. The rule that counts is the one for the day the dispute was raised.
+[`rulebook.toml`](rulebook.toml) says what each dispute code means and which proof answers it. It covers four reasons on UPI, RuPay and Visa:
 
-| Reason | Must be there | Also helps |
-|---|---|---|
-| Goods not received | Delivery record | Chats, refund policy |
-| Refund not processed | Refund record, matching bank entry | |
-| Charged twice | A login for each payment, an invoice for each order | |
-| Payment not recognised | Login record, invoice | Delivery record |
+| Reason | Proof to look for |
+|---|---|
+| `GOODS_NOT_RECEIVED` | Delivery proof, chats, delivery policy |
+| `REFUND_NOT_PROCESSED` | Refund record, matching bank statement, chats, refund policy |
+| `CHARGED_TWICE` | A login record and an invoice for each charge |
+| `NOT_RECOGNISED` | Login record, earlier payments, invoice, delivery proof |
 
-For UPI disputes raised from 25 November 2026, the payment receipt must be there too.
+- **Rules have dates.** A dispute gets the rule in force on the day it was raised, by the date in India. UPI code 1084 works for a dispute raised on 24 November 2026 and has no rule on the 25th.
+- **It never guesses.** An unknown code, a retired code or a dispute from before 1 October 2026 goes to a person. Mastercard isn't covered, because its code 4853 stands for several different reasons.
+- **The proof is a guide.** A missing kind doesn't matter if other records settle the dispute.
+- **Every rule names its source.** Most come from [Razorpay's evidence guide](https://razorpay.com/docs/payments/disputes/submit-evidence).
 
-**None of these rules is confirmed yet.** They come from summaries, because the original pages couldn't be opened from here. Each rule carries its source and `confirmed = false`. The split between “must be there” and “also helps” is our own choice.
+**Not checked yet:** the UPI change comes from NPCI circular OC 240/2026-27, which nobody here has read. The two rules it affects follow [news reports](https://bfsi.eletsonline.com/upi-dispute-rules-npci/) and are marked `checked_against_original = false`. The reports also mention new UPI codes for undelivered and returned goods, which aren't here because their numbers weren't given.
 
 OppsLab has no rule about how many days a merchant gets, because no source gave one. It uses the `respond_by` date that Razorpay puts on each dispute.
 
 ## The test disputes
 
-100 invented disputes: 45 to fight, 35 to accept and 20 that need more proof. 30 are for practice and 70 are locked.
+100 invented disputes, 25 for each reason. 30 are for practice and 70 are locked for final scoring.
 
-- **Seven should be fought only because they are old.** The same records would need more proof under the newer rule, and six newer disputes show exactly that.
-- **False leads:** an angry chat about a parcel that arrived the next day, and a small refund for something else.
-- **The answers are hidden** in the same `answers` schema as Shortstop's. The agent's login can't open it.
-- The tests work out every answer again from the records and the rulebook, without the generator.
+| Right answer | Disputes | When |
+|---|---|---|
+| `FIGHT` | 45 | The records prove the customer's claim wrong |
+| `ACCEPT` | 35 | The records prove the customer right |
+| `MORE_PROOF` | 20 | One piece of proof is missing or contradicts another |
+
+- **Real records, not summaries.** Each dispute is spread over orders, payments, login records, invoices, refunds, bank lines, courier scans and chats, among 240 earlier orders.
+- **Reading decides most of them.** 57 of the 100 get another answer if the chats and courier's notes are ignored. A scan says the parcel was handed over, and its note says nobody was home. A customer complains, then finds the parcel. A thief explains the new phone just as a real customer would.
+- **The deciding message is buried.** Half the chats have 7 messages or more, with small talk in between and some of it in Hinglish.
+- **Some kinds are saved for the end.** Practice shows 30 kinds of dispute. The locked set has 12 more.
+- **Checked twice.** The tests judge all 100 again from the records, without the generator's code. What each message means comes from [a table made by hand](../../tests/oppslab/readings.py), and an unlisted message fails the tests.
+
+**What they still don't test:** the messages are short and clear, and the locked disputes reuse the wordings from practice. The same author wrote the disputes, the right answers, the checks and the instructions to the model. Real disputes will be harder.
+
+The answers are in the same `answers` schema as Shortstop's. The agent's login can't open it.
 
 ```bash
 uv run oppslab-testdata   # load the 100 disputes
+uv run oppslab-baseline   # score the plain rules on the practice disputes
 uv run oppslab-import     # copy the disputes of a Razorpay test account
 ```
 
-The import has only been tried against the fake Razorpay. Its test codes don't say what the customer's complaint is, so those disputes arrive without a reason.
+The import reads the answers that Razorpay prints in its API reference, but it has never been run against a real account.

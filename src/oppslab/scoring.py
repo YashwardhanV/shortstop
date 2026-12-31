@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from statistics import mean
 
-from oppslab.testdata import Choice
+from oppslab.rulebook import Choice
 from shortstop.scoring import Share, one_line, yes
 
 RIGHT_TARGET = 0.85

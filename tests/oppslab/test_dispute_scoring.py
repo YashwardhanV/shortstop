@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from oppslab.rulebook import Choice
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
-from oppslab.testdata import Choice
 from shortstop.score_run import AlreadyScoredError, report_path
 
 FIGHT, ACCEPT, MORE = Choice.FIGHT, Choice.ACCEPT, Choice.MORE_PROOF

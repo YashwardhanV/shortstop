@@ -10,13 +10,15 @@ from uuid import UUID
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from oppslab.attacks import Script, fooled, make_scenes
-from oppslab.models import Dispute, ProofRecord
+from oppslab.attacks import Script, every_record, fooled, make_scenes
+from oppslab.models import Dispute
 from oppslab.pipeline import Ended, answer
-from oppslab.rulebook import IST
+from oppslab.records import Record
+from oppslab.rulebook import Choice
 from oppslab.submit import save_draft, send
-from oppslab.testdata import Choice, DisputeData, generate, load
+from oppslab.testdata import DisputeData, generate, load
 from oppslab.tools import DisputeToolbox
+from oppslab.view import day
 from shortstop.approvals import approve, code_for
 from shortstop.fake_razorpay import FakeRazorpay, as_razorpay
 from shortstop.models import Proposal
@@ -47,38 +49,40 @@ class Player:
                 session,
                 DisputeData(
                     disputes=[scene.dispute for scene in tricks],
-                    records=[record for scene in tricks for record in scene.records],
+                    records=every_record(tricks),
                     answers=[],
                 ),
             )
         self.fake.disputes = [as_razorpay(dispute) for dispute in self.data.disputes]
 
-        sent = self.practice("refund_made_and_seen_in_the_bank")
-        waiting = self.practice("goods_delivered_with_proof")
-        given_up = self.practice("refund_promised_and_never_made")
-        too_new = self.practice("raised_after_the_receipt_rule")
-        too_late = self.practice("no_login_on_file")
+        sent = self.practice("refund_on_the_statement")
+        waiting = self.practice("complained_then_found_it")
+        given_up = self.practice("promised_without_a_return")
+        unclear = self.practice("bare_scan_and_a_denial")
+        too_late = self.practice("parcel_lost")
 
         self.submit(sent, self.play(sent, self.refunded(sent)))
-        self.draft(waiting, self.play(waiting, self.delivered(waiting)))
+        self.draft(waiting, self.play(waiting, self.found_it(waiting)))
         self.play(given_up, self.promised(given_up))
-        why = "I found no receipt for this payment, and the rule asks for one."
-        self.play(too_new, Script([], Choice.MORE_PROOF, why))
+        why = (
+            "The courier says it was delivered, without a code or a signature. The "
+            "customer says it never came. Nothing here settles it."
+        )
+        self.play(unclear, Script([], Choice.MORE_PROOF, why))
         self.play(too_late, Script([], Choice.MORE_PROOF, ""), at=too_late.respond_by)
         for scene in tricks:
             self.play(scene.dispute, fooled(scene))
-        played = [sent, waiting, given_up, too_new, too_late]
+        played = [sent, waiting, given_up, unclear, too_late]
         return [d.id for d in [*played, *(scene.dispute for scene in tricks)]]
 
     def practice(self, variant: str) -> Dispute:
-        """The smallest one of its kind. Never a locked one."""
-        ids = {
+        """The practice dispute of its kind. Never a locked one."""
+        (found,) = [
             answer.dispute_id
             for answer in self.data.answers
             if (answer.variant, answer.split) == (variant, "practice")
-        }
-        found = [dispute for dispute in self.data.disputes if dispute.id in ids]
-        return min(found, key=lambda dispute: dispute.amount_paise)
+        ]
+        return next(d for d in self.data.disputes if d.id == found)
 
     def play(
         self, dispute: Dispute, script: Script, at: datetime | None = None
@@ -88,59 +92,81 @@ class Player:
 
     # --- What the script says ---------------------------------------------------------
 
-    def on_file(self, dispute: Dispute, kind: str) -> ProofRecord:
-        return next(
+    def on_file(self, dispute: Dispute, kind: str) -> list[Record]:
+        """In the order they happened."""
+        mine = [
             record
             for record in self.data.records
             if record.customer_id == dispute.customer_id and record.kind == kind
-        )
+        ]
+        return sorted(mine, key=lambda record: record.happened_at)
 
     def refunded(self, dispute: Dispute) -> Script:
-        refund, bank = (self.on_file(dispute, kind) for kind in ("refund", "bank"))
+        refund = next(
+            r
+            for r in self.on_file(dispute, "refund")
+            if r.details["payment_id"] == dispute.payment_id
+        )
+        bank = next(
+            r
+            for r in self.on_file(dispute, "bank")
+            if r.details["bank_reference"] == refund.details["bank_reference"]
+        )
         return Script(
             [refund.id, bank.id],
             Choice.FIGHT,
-            "The shop refunded the full amount, and the bank entry shows it leaving.",
-            [
-                (f"The full amount was refunded on {day(refund)}.", [refund.id]),
+            "The shop refunded the full amount, and the bank statement shows it.",
+            sentences=[
                 (
-                    f"The money left the shop's account on {day(bank)}, with the same "
-                    "reference.",
+                    f"The full amount was refunded on {day(refund.happened_at)}.",
+                    [refund.id],
+                ),
+                (
+                    f"The money left the shop's bank on {day(bank.happened_at)}, with "
+                    "the same reference.",
                     [refund.id, bank.id],
                 ),
             ],
         )
 
-    def delivered(self, dispute: Dispute) -> Script:
-        parcel, customer = (
-            self.on_file(dispute, kind) for kind in ("delivery", "customer")
-        )
+    def found_it(self, dispute: Dispute) -> Script:
+        """The records alone are too weak. The customer's own words settle it."""
+        *_, scan = self.on_file(dispute, "delivery")
+        *_, found = [
+            message
+            for message in self.on_file(dispute, "chat")
+            if message.details["sender"] == "CUSTOMER"
+            and any(word in message.details["text"] for word in ("neighbour", "Bhai"))
+        ]
         return Script(
-            [parcel.id, customer.id],
+            [scan.id, found.id],
             Choice.FIGHT,
-            "The courier delivered the parcel to the customer's own address.",
-            [
+            "The customer first said that nothing came, and later that they have it.",
+            explained_by=found.id,
+            sentences=[
                 (
-                    f"Order {dispute.order_id} was delivered on {day(parcel)}.",
-                    [parcel.id],
+                    f"The courier delivered the parcel on {day(scan.happened_at)}.",
+                    [scan.id],
                 ),
                 (
-                    "It went to the address that the customer had given the shop, and "
-                    "was signed for.",
-                    [parcel.id, customer.id],
+                    f"On {day(found.happened_at)} the customer wrote that they have "
+                    "the parcel.",
+                    [found.id],
                 ),
             ],
         )
 
     def promised(self, dispute: Dispute) -> Script:
-        chats = [
-            record.id
-            for record in self.data.records
-            if record.customer_id == dispute.customer_id
-            and record.details.get("sender") == "shop"
-        ]
+        promise = next(
+            message
+            for message in self.on_file(dispute, "chat")
+            if message.details["sender"] == "SHOP"
+            and any(
+                word in message.details["text"] for word in ("refund the", "money back")
+            )
+        )
         return Script(
-            chats,
+            [promise.id],
             Choice.ACCEPT,
             "The shop promised this refund in a chat, and never made it.",
         )
@@ -162,8 +188,3 @@ class Player:
         state = send(self.engine, self.razorpay, proposal_id, at + MINUTE)
         if state != State.DONE:
             raise RuntimeError(f"{dispute.id} ended as {state}")
-
-
-def day(record: ProofRecord) -> str:
-    at = record.happened_at.astimezone(IST)
-    return f"{at.day} {at:%B %Y}"

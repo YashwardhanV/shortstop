@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from oppslab.models import Dispute, DisputeRunRecord, ProofFile
 from oppslab.propose import cited_in
-from oppslab.rulebook import IST
+from oppslab.rulebook import IST, complaint
 from shortstop.app.views import (
     ApprovalView,
     CaseView,
@@ -208,7 +208,7 @@ def dispute_view(
 ) -> DisputeView:
     return DisputeView(
         id=dispute.id,
-        complaint=dispute.reason,
+        complaint=complaint(dispute),
         amount_paise=dispute.amount_paise,
         raised=f"{dispute.created_at.astimezone(IST):%d %b %Y}",
         answer_by=f"{dispute.respond_by.astimezone(IST):%d %b %Y, %H:%M}",
@@ -229,6 +229,7 @@ def dispute_run_view(session: Session, run: DisputeRunRecord) -> DisputeRunView:
         stop_reason=run.stop_reason,
         detail=plain(run.detail) if run.detail else None,
         why=plain(run.why) if run.why else None,
+        rests_on=evidence(session, run.explained_by) if run.explained_by else None,
         missing=run.missing,
         reply=plain(run.reply, limit=5_000) if run.reply else None,
         evidence=[evidence(session, ref) for ref in cited],
@@ -331,6 +332,7 @@ def approval_view(session: Session, proposal: Proposal) -> ApprovalView:
         reason=what.reason,
         evidence=[evidence(session, ref) for ref in proposal.evidence_ids],
         explanation=what.explanation,
+        rests_on=what.rests_on,
         words=what.words,
         pictures=pictures(session, proposal),
         code=code_for(proposal),

@@ -9,29 +9,22 @@ Shortstop explains why a payment settlement doesn't match the books, proposes a 
 1. No real model has been run, so there are no scores for either agent.
 2. No refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
-The next step is the user's: say which OppsLab to keep. They will add `ANTHROPIC_API_KEY` later, and then the **Score** workflow can run. What Claude can still do without the user is under “Ideas” in `TODO.md`.
+The user will add `ANTHROPIC_API_KEY` later, and then the **Score** workflow can run. What Claude can still do without the user is under “Ideas” in `TODO.md`.
 
 ## Branches
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
-- `main`: the same, since 2026-12-31. New work goes there only when the user says so.
+- `main`: Phases 0 to 11, with both OppsLab folders side by side. The combined version is only on the working branch until the user says so.
 - `claude/charming-gauss-vyfmvv`: the other session's branch, see below. It is on `main` too.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
-## There are two OppsLabs
+## The other OppsLab folder
 
-Two sessions built the dispute agent at the same time, and `main` has both. They share no code and no tables. Don't add features to either before the user has chosen.
+Two sessions built a dispute agent at the same time. The user chose to combine them, with `src/oppslab/` as the base. Its disputes, rulebook, plain rules and API examples came from the other one and match it row by row.
 
-| | `src/oppslab/` (this session) | `oppslab/` (the “OppsLab” session) |
-|---|---|---|
-| Phases | 9 to 11: advises, drafts, asks a person, submits | 9 and 10: advises and drafts |
-| Guard, approvals, database | Shortstop's | None; its own database on port 5434 |
-| Code can overrule wrong advice | Yes | No |
-| Test disputes | 100, mostly settled by the records | 100, and 57 of them need the chats and notes to be read |
-| Rulebook | From summaries, all unconfirmed | Mostly names Razorpay's evidence guide, with real dispute codes |
-| Receipt for UPI disputes from 25 November 2026 | Required | Not there; that session found no source for it |
+`oppslab/` at the top of the repository is that other version. Nothing uses it any more. It stays, with its two workflows (`oppslab.yml` and `oppslab-score.yml`), until the user agrees to delete it. Don't build on it.
 
-The second column comes from its README, not from a review of its code. Its checks run with `make check` inside `oppslab/`, and its workflow is **OppsLab score**. The **Score** workflow here runs the version in `src/oppslab/`.
+Two of its ideas were left out: giving the model one second try after a failed check, and playing back a saved review.
 
 ## How a case flows
 
@@ -52,7 +45,8 @@ OppsLab is in `src/oppslab/` with its own README. It shares Shortstop's guard, a
 
 ```text
 dispute
-  -> agent.py       fixed steps; facts.py checks the advice and every reply
+  -> casefile.py    sorts the shop's records; proof.py says which proof is missing
+  -> agent.py       fixed steps; rules.py checks the advice, facts.py every reply
   -> propose.py     the exact words, and files.py draws each cited record
   -> guard.py       always HOLD, or BLOCK
   -> approvals.py   a person approves the exact words and files
@@ -86,15 +80,19 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - Changing the generator changes the locked cases. A test fails if that happens by accident.
 - After a change to the guard, the proposals or the screens' data, run `make recording`.
 - The migrations change the agent's login, which all databases share. Anything that runs them in a test must do it inside `scratch.only_migration`.
+- Advice against the records needs words from the side it hurts. `why_not` in `rules.py` holds that rule, and `test_advice.py` explains it.
+- `proof_record` holds every kind of record. Its shapes are in `records.py`, and a new kind also needs the check in a migration.
+- Migration `s009` refuses a database with the first test disputes in it. Use an empty one.
 - A payment that is in dispute can't be refunded, and the other way round. Both are in `within_payment` in the guard.
 - In the screens, show outside text only with `st.code`. As Markdown it could fake a message or load a picture.
 - Settings are called `AGENT_...`, because Claude Code sets some `CLAUDE_...` names itself.
 
 ## Known weaknesses
 
-- OppsLab's rulebook is built from summaries. Nobody has read the originals, so every rule says `confirmed = false`.
-- Code can't tell whether a sentence in a reply is true. In the attack test, 4 of 20 got as far as the person who approves.
-- Our own code chose the invented disputes and also checks them, so its checks fit them perfectly. Real ones won't.
+- OppsLab's rules for UPI from 25 November 2026 follow news reports. Nobody has read the NPCI circular.
+- The 12 kinds of dispute that only the locked set has were in plain sight while the checks were written. The tests of those checks leave them out, but their author had seen them.
+- Code can't tell whether a sentence in a reply is true. In the attack test, 6 of 20 got as far as the person who approves.
+- One author wrote the disputes, their answers, the checks and the prompt. Real disputes will be harder.
 - The guard checks that a refund is within its limits, not that it is deserved. Shortstop is covered by its proof check, but the guard alone let 25 of 100 attacks through.
 - Real double charges above ₹10,000 are always blocked.
 - Approved changes to the books are recorded, but nothing edits the books.

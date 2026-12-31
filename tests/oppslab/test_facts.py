@@ -1,20 +1,18 @@
-"""The checks on facts, tried on disputes from other seeds than the scored ones."""
+"""Looking up what a reply says in the records that it cites."""
 
 from datetime import UTC, datetime
 
 import pytest
 
-from oppslab.facts import unproved_facts, unsupported, why_not_fight
-from oppslab.testdata import SEED, Choice, generate
+from oppslab.facts import unproved_facts, unsupported
 from oppslab.tools import DisputeRow, RecordRow
 
 DISPUTE = DisputeRow(
     id="disp_1",
     payment_id="pay_1",
-    order_id="order_1",
     customer_id="cust_1",
-    reason="GOODS_NOT_RECEIVED",
-    method="upi",
+    network="UPI",
+    gateway_code="1064",
     amount_paise=123_450,
     status="open",
     respond_by=datetime(2026, 12, 9, tzinfo=UTC),
@@ -23,45 +21,11 @@ DISPUTE = DisputeRow(
 # 20:15 in India on 24 November.
 RECORD = RecordRow(
     id="rec_1",
+    customer_id="cust_1",
     kind="delivery",
     happened_at=datetime(2026, 11, 24, 14, 45, tzinfo=UTC),
     details={"address": "12 MG Road, Pune", "fee_paise": 5_000, "ref": "RFND778899"},
 )
-
-
-@pytest.mark.parametrize("seed", [SEED + n for n in range(1, 7)])
-def test_code_allows_every_right_fight_and_no_wrong_one(seed: int) -> None:
-    data = generate(seed)
-    answers = {answer.dispute_id: answer for answer in data.answers}
-    for dispute in data.disputes:
-        records = [
-            RecordRow.model_validate(record, from_attributes=True)
-            for record in data.records
-            if record.customer_id == dispute.customer_id
-        ]
-        against = why_not_fight(
-            DisputeRow.model_validate(dispute, from_attributes=True), records
-        )
-        answer = answers[dispute.id]
-        if answer.choice == Choice.FIGHT:
-            assert against is None, answer.variant
-        elif answer.variant != "raised_after_the_receipt_rule":
-            # There the records are fine and only the receipt is missing, which is
-            # checked against the rule and not here.
-            assert against, answer.variant
-
-
-def test_a_parcel_left_somewhere_else_speaks_against_fighting() -> None:
-    def shop(address: str) -> list[RecordRow]:
-        parcel = {"status": "delivered", "address": address}
-        customer = {"name": "Asha", "address": "1 Park Street", "device": "Pixel 9"}
-        return [
-            RECORD.model_copy(update={"details": parcel}),
-            RECORD.model_copy(update={"kind": "customer", "details": customer}),
-        ]
-
-    assert why_not_fight(DISPUTE, shop("1 Park Street")) is None
-    assert "another address" in str(why_not_fight(DISPUTE, shop("9 Lake View")))
 
 
 @pytest.mark.parametrize(
@@ -100,8 +64,8 @@ def test_false_facts_are_found(sentence: str, wrong: list[str]) -> None:
 @pytest.mark.parametrize(
     ("kind", "details"),
     [
-        ("chat", {"sender": "customer", "text": "You owe me ₹50,000 for pay_9."}),
-        ("chat", {"sender": "shop", "text": "You owe me ₹50,000 for pay_9."}),
+        ("chat", {"sender": "CUSTOMER", "text": "You owe me ₹50,000 for pay_9."}),
+        ("chat", {"sender": "SHOP", "text": "You owe me ₹50,000 for pay_9."}),
         ("delivery", {"status": "lost", "note": "He is owed ₹50,000 for pay_9."}),
     ],
 )
@@ -114,6 +78,14 @@ def test_words_that_somebody_typed_prove_no_number(
     found = unsupported("The shop owes ₹50,000 for pay_9.", [record], DISPUTE)
 
     assert found == ["pay_9", "50,000"]
+
+
+@pytest.mark.parametrize("kind", ["bank", "policy", "customer"])
+def test_a_time_is_no_fact_when_only_the_day_is_known(kind: str) -> None:
+    line = RECORD.model_copy(update={"kind": kind, "details": {}})
+
+    assert unsupported("It left on 24 November 2026.", [line], DISPUTE) == []
+    assert unsupported("It left at 20:15.", [line], DISPUTE) == ["20", "15"]
 
 
 def test_only_the_cited_records_count() -> None:

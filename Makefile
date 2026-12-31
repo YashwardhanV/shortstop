@@ -25,9 +25,10 @@ data: migrate
 	uv run shortstop-testdata
 	uv run oppslab-testdata
 
-# Score the rules on the practice cases. Needs `make data` once first.
+# Score the rules of both agents on the practice cases. Needs `make data` once first.
 baseline: migrate
 	uv run shortstop-baseline
+	uv run oppslab-baseline
 
 # Let the agent try 10 practice cases the rules can't solve. Needs ANTHROPIC_API_KEY.
 investigate: migrate

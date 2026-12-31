@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -11,13 +12,15 @@ from sqlalchemy.orm import Session
 
 from oppslab.files import draw
 from oppslab.models import Dispute, DisputeRunRecord, ProofFile, ProofRecord
-from oppslab.testdata import Choice
+from oppslab.rulebook import Choice
 from shortstop.causes import Action
 from shortstop.models import Proposal
 from shortstop.progress import add_proposal
 
 # Where Razorpay wants each kind of record. `others` needs a name for each kind.
 FIELDS = {
+    "order": "billing_proof",
+    "payment": "billing_proof",
     "delivery": "shipping_proof",
     "chat": "customer_communication",
     "policy": "refund_cancellation_policy",
@@ -25,12 +28,13 @@ FIELDS = {
     "bank": "refund_confirmation",
     "authorisation": "access_activity_log",
     "invoice": "billing_proof",
-    "payment_receipt": "others",
     "customer": "others",
 }
 
 
-def propose_answer(session: Session, run_id: UUID) -> UUID | None:
+def propose_answer(
+    session: Session, run_id: UUID, at: datetime | None = None
+) -> UUID | None:
     """The proposal for a finished run, or None if a person has to look first.
 
     Proposing again returns the same proposal. The caller commits.
@@ -63,7 +67,7 @@ def propose_answer(session: Session, run_id: UUID) -> UUID | None:
         evidence_ids=cited,
         content=exact_reply(session, run.reply or "", cited) if fight else None,
     )
-    add_proposal(session, proposal)
+    add_proposal(session, proposal, at)
     return proposal.id
 
 

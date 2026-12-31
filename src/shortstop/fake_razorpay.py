@@ -76,6 +76,9 @@ class FakeRazorpay:
             if request.headers.get("authorization") != f"Basic {good}":
                 return problem(401, "Authentication failed")
             if (request.method, request.url.path) == ("GET", "/v1/disputes"):
+                if not self.disputes:
+                    # Razorpay leaves the list itself out when there are none.
+                    return httpx.Response(200, json={"entity": "collection"})
                 return listed(self.disputes)
             dispute = DISPUTE.fullmatch(request.url.path)
             if dispute is not None:
@@ -274,6 +277,7 @@ def as_razorpay(dispute: Dispute) -> dict[str, Any]:
         "currency": "INR",
         "amount_deducted": dispute.amount_deducted_paise,
         "reason_code": dispute.reason_code,
+        "reason": {"network": dispute.network, "gateway_code": dispute.gateway_code},
         "respond_by": int(dispute.respond_by.timestamp()),
         "status": dispute.status,
         "phase": dispute.phase,

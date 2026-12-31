@@ -78,6 +78,8 @@ class DisputeRunView(View):
     stop_reason: str
     detail: str | None
     why: str | None
+    # The message or note that the advice rests on, when the records say otherwise.
+    rests_on: str | None
     missing: list[str]
     reply: str | None
     evidence: list[str]
@@ -108,6 +110,7 @@ class ApprovalView(View):
     reason: str
     evidence: list[str]
     explanation: str | None
+    rests_on: str | None
     # The exact reply to a bank, and its files as PNGs in base64.
     words: str | None
     pictures: list[str]
@@ -203,14 +206,14 @@ CHOICES = {
 }
 
 PROOF = {
-    "delivery": "a delivery record",
-    "chat": "a chat",
-    "policy": "the refund policy",
-    "refund": "a refund record",
-    "bank": "a bank entry",
-    "authorisation": "a login record",
-    "invoice": "an invoice",
-    "payment_receipt": "the payment receipt",
+    "DELIVERY_PROOF": "a delivery with a code or a signature",
+    "CUSTOMER_CHAT": "a message from the customer",
+    "STORE_POLICY": "the shop's policy",
+    "REFUND_RECORD": "a refund record",
+    "BANK_STATEMENT": "a matching bank entry",
+    "AUTHORISATION_LOG": "a login record for the payment",
+    "INVOICE": "an invoice for each payment",
+    "PAST_PAYMENTS": "two earlier payments",
 }
 
 DISPUTE_STATUSES = {

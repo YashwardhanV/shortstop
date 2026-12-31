@@ -54,7 +54,7 @@ def answer(
         raise LockedCaseError(f"{dispute_id} is locked for final scoring")
     run = handle_dispute(dispute_id, model, desk, now=now)
     with Session(engine) as session, session.begin():
-        proposal_id = propose_answer(session, save(session, run))
+        proposal_id = propose_answer(session, save(session, run), now)
     if proposal_id is None:
         return Ended(run, None, None)
     decision = decide(engine, proposal_id, now=lambda: now)

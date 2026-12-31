@@ -4,15 +4,16 @@ from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont
 
-from oppslab.models import ProofRecord
-from oppslab.rulebook import IST
-from oppslab.tools import RecordRow
+from oppslab.records import Saved
+from oppslab.view import when
 from shortstop.money import in_rupees
 
 WIDTH, MARGIN, LINE = 700, 30, 34
 
 TITLES = {
     "customer": "Customer details",
+    "order": "Order",
+    "payment": "Payment",
     "delivery": "Delivery record",
     "chat": "Message",
     "policy": "Shop policy",
@@ -20,7 +21,6 @@ TITLES = {
     "bank": "Bank entry",
     "authorisation": "Login and payment record",
     "invoice": "Invoice",
-    "payment_receipt": "Payment receipt",
 }
 
 # The built-in font has only plain letters. These signs have a plain spelling.
@@ -43,10 +43,9 @@ class CannotDrawError(Exception):
     """The picture would have unreadable characters in it."""
 
 
-def draw(record: RecordRow | ProofRecord) -> bytes:
+def draw(record: Saved) -> bytes:
     """A PNG of the record. The same record always gives the same bytes."""
-    at = record.happened_at.astimezone(IST)
-    lines = [f"Record: {record.id}", f"Date: {at:%d %B %Y, %H:%M} (India)"]
+    lines = [f"Record: {record.id}", f"Date: {when(record)} (India)"]
     for name, value in record.details.items():
         label = name.removesuffix("_paise").replace("_", " ").capitalize()
         paise = name.endswith("_paise")

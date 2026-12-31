@@ -89,8 +89,11 @@ class Razorpay:
 
     def list_disputes(self) -> list[object]:
         body = self.call("GET", "/v1/disputes", params={"count": PAGE})
-        items = body.get("items")
-        if not isinstance(items, list) or len(items) >= PAGE:
+        if body.get("entity") != "collection":
+            raise UnclearError("the answer is not a list of disputes")
+        # Razorpay leaves `items` out when there are none.
+        items = body.get("items", [])
+        if not isinstance(items, list) or len(items) >= PAGE or body.get("has_more"):
             raise UnclearError("the list of disputes can't be trusted to be complete")
         return items
 

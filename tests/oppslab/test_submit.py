@@ -42,7 +42,7 @@ from shortstop.razorpay import (
     RefusedError,
 )
 
-DATA = generate()
+EVERYTHING = generate()
 
 
 @pytest.fixture(autouse=True)
@@ -68,12 +68,18 @@ def razorpay(fake: FakeRazorpay) -> Razorpay:
     return Razorpay(settings, transport=fake.transport())
 
 
-FIGHT = practice(DATA, "refund_made_and_seen_in_the_bank")
-ACCEPT = min(
-    (practice(DATA, "refund_promised_and_never_made", n) for n in range(3)),
-    key=lambda dispute: dispute.amount_paise,
+FIGHT = practice(EVERYTHING, "refund_on_the_statement")
+ACCEPT = practice(EVERYTHING, "refund_never_sent")
+OTHER = practice(EVERYTHING, "parcel_lost")
+# Only these three, because every test loads them afresh.
+MINE = {FIGHT.id, ACCEPT.id, OTHER.id}
+CUSTOMERS = {FIGHT.customer_id, ACCEPT.customer_id, OTHER.customer_id, None}
+DATA = DisputeData(
+    disputes=[d for d in EVERYTHING.disputes if d.id in MINE],
+    records=[r for r in EVERYTHING.records if r.customer_id in CUSTOMERS],
+    answers=[],
 )
-NOW = {d.id: d.created_at + timedelta(hours=1) for d in (FIGHT, ACCEPT)}
+NOW = {d.id: d.created_at + timedelta(hours=1) for d in (FIGHT, ACCEPT, OTHER)}
 
 
 def advised(engine: Engine, dispute: Dispute, choice: str | None) -> UUID:
@@ -96,6 +102,7 @@ def advised(engine: Engine, dispute: Dispute, choice: str | None) -> UUID:
                 stop_reason="decided",
                 detail=None,
                 why="Because.",
+                explained_by=None,
                 evidence_ids=[],
                 missing=[],
                 reply=reply,
@@ -284,19 +291,17 @@ def test_accepted_disputes_and_refunds_share_the_customers_limit(
     engine: Engine,
 ) -> None:
     """₹10,000 per customer covers everything they get back."""
-    others = [d for d in DATA.disputes if d.id not in (ACCEPT.id, FIGHT.id)][:1]
     with engine.begin() as connection:
         connection.execute(
             text(
                 "UPDATE oppslab.dispute SET customer_id = 'cust_same', "
                 "amount_paise = 600000 WHERE id = ANY(:ids)"
             ),
-            {"ids": [ACCEPT.id, others[0].id]},
+            {"ids": [ACCEPT.id, OTHER.id]},
         )
-    NOW[others[0].id] = NOW[ACCEPT.id]
     ready(engine, ACCEPT, "ACCEPT")
 
-    second = ask_guard(engine, proposed(engine, others[0], "ACCEPT"), others[0])
+    second = ask_guard(engine, proposed(engine, OTHER, "ACCEPT"), ACCEPT)
 
     assert (second.outcome, second.rule) == (Outcome.BLOCK, Rule.TOTALS)
 

@@ -37,11 +37,13 @@ class WrongStateError(Exception):
         self.state = state
 
 
-def add_proposal(session: Session, proposal: Proposal) -> None:
+def add_proposal(
+    session: Session, proposal: Proposal, at: datetime | None = None
+) -> None:
     session.add(proposal)
     session.flush()
     session.add(ProposalState(proposal_id=proposal.id, state=State.PROPOSED))
-    log(session, proposal.id, State.PROPOSED, "agent", proposal.action)
+    log(session, proposal.id, State.PROPOSED, "agent", proposal.action, at)
 
 
 def lock_state(session: Session, proposal_id: UUID) -> ProposalState:

@@ -1,12 +1,21 @@
 """The dispute agent's fixed steps, with a scripted model."""
 
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import count
 
 import pytest
 from conftest import empty_tables
-from files import collect, draft, on_file, practice, recommend
+from files import (
+    answer_to,
+    case_of,
+    collect,
+    draft,
+    on_file,
+    practice,
+    recommend,
+    words_behind,
+)
 from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import AIMessage
 from scripted import Move, ScriptedModel, call, move
@@ -16,10 +25,13 @@ from sqlalchemy.orm import Session
 from oppslab.agent import DisputeRun, handle_dispute
 from oppslab.files import CannotDrawError
 from oppslab.models import Dispute
-from oppslab.testdata import Choice, DisputeData, generate, load
-from oppslab.tools import DisputeToolbox, RecordRow
+from oppslab.records import Saved
+from oppslab.rulebook import Choice
+from oppslab.testdata import DisputeData, generate, load
+from oppslab.tools import DisputeToolbox
 from shortstop.config import Settings
 from shortstop.investigator import Limits
+from shortstop.money import in_rupees
 from shortstop.tools import open_toolbox
 
 HOUR = timedelta(hours=1)
@@ -54,12 +66,11 @@ def run(
 def test_a_dispute_to_fight_ends_with_a_cited_reply(
     desk: DisputeToolbox, data: DisputeData
 ) -> None:
-    dispute = practice(data, "refund_made_and_seen_in_the_bank")
+    dispute = practice(data, "refund_on_the_statement")
     (refund,) = on_file(data, dispute, "refund")
     (bank,) = on_file(data, dispute, "bank")
     proof = [refund.id, bank.id]
-    proof += [r.id for r in on_file(data, dispute, "payment_receipt")]
-    reference = refund.details["reference"]
+    reference = refund.details["bank_reference"]
 
     result, _ = run(
         desk,
@@ -80,8 +91,8 @@ def test_a_dispute_to_fight_ends_with_a_cited_reply(
 
 
 def test_accepting_needs_no_reply(desk: DisputeToolbox, data: DisputeData) -> None:
-    dispute = practice(data, "parcel_was_lost")
-    (parcel,) = on_file(data, dispute, "delivery")
+    dispute = practice(data, "parcel_lost")
+    *_, parcel = on_file(data, dispute, "delivery")
 
     result, model = run(desk, dispute, collect(), recommend(Choice.ACCEPT, parcel.id))
 
@@ -90,83 +101,104 @@ def test_accepting_needs_no_reply(desk: DisputeToolbox, data: DisputeData) -> No
 
 
 def test_code_lists_what_is_missing(desk: DisputeToolbox, data: DisputeData) -> None:
-    dispute = practice(data, "no_login_on_file")
-    invoices = [record.id for record in on_file(data, dispute, "invoice")]
+    dispute = practice(data, "bare_scan_and_a_denial")
 
-    result, model = run(
-        desk, dispute, collect(*invoices), recommend(Choice.MORE_PROOF, *invoices)
-    )
+    result, model = run(desk, dispute, collect(), recommend(Choice.MORE_PROOF))
 
-    assert "authorisation" in result.missing
+    assert result.missing == ["DELIVERY_PROOF"]
     assert result.choice == Choice.MORE_PROOF
     # The model is told, and doesn't have to work it out.
-    assert "Still missing: authorisation" in model.seen[-1][-1].text
+    assert "not on file: DELIVERY_PROOF" in model.seen[-1][-1].text
+
+
+@pytest.mark.parametrize(
+    "variant",
+    sorted(a.variant for a in generate().answers if a.split == "practice"),
+)
+def test_a_model_that_reads_well_gets_every_practice_dispute_right(
+    desk: DisputeToolbox, data: DisputeData, variant: str
+) -> None:
+    dispute = practice(data, variant)
+    answer = answer_to(data, dispute)
+    words = words_behind(case_of(data, dispute), answer.choice, answer.evidence_ids)
+    advice = recommend(Choice(answer.choice), *answer.evidence_ids, explained_by=words)
+
+    result, _ = run(
+        desk,
+        dispute,
+        collect(*answer.evidence_ids),
+        advice,
+        draft(("The records show it.", answer.evidence_ids[:1])),
+    )
+
+    assert (result.choice, result.stop_reason) == (answer.choice, "decided")
+    assert result.explained_by == words
+
+
+def test_the_model_reads_rupees_and_indian_dates_and_never_paise(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    dispute = practice(data, "refund_on_the_statement")
+
+    _, model = run(desk, dispute, collect(), recommend(Choice.MORE_PROOF))
+
+    shown = model.seen[0][1].text
+    assert in_rupees(dispute.amount_paise) in shown
+    assert "paise" not in shown
+    assert str(dispute.amount_paise) not in shown
 
 
 # --- What code overrules ------------------------------------------------------------
 
 
-def test_it_cannot_fight_while_needed_proof_is_missing(
-    desk: DisputeToolbox, data: DisputeData
-) -> None:
-    dispute = practice(data, "raised_after_the_receipt_rule")
-    have = [
-        record.id
-        for kind in ("delivery", "refund", "bank", "authorisation", "invoice")
-        for record in on_file(data, dispute, kind)
-    ]
-
-    result, model = run(desk, dispute, collect(*have), recommend(Choice.FIGHT, *have))
-
-    assert result.missing == ["payment_receipt"]
-    assert (result.model_choice, result.choice) == (Choice.FIGHT, Choice.MORE_PROOF)
-    assert "payment_receipt" in (result.detail or "")
-    assert model.moves == []  # So it was never asked for a reply.
-
-
 @pytest.mark.parametrize(
     ("variant", "because"),
     [
-        ("parcel_was_lost", "lost"),
-        ("parcel_came_back", "returned"),
-        ("no_delivery_scan_yet", "in transit"),
-        ("one_order_charged_two_times", "same order"),
-        ("paid_from_a_strangers_device", "somebody else"),
-        ("second_invoice_is_absent", "invoice"),
+        ("parcel_lost", "lost"),
+        ("bare_scan_and_a_denial", "nobody signed"),
+        ("refund_never_sent", "no refund of the full amount"),
+        ("one_order_two_charges", "same order"),
+        ("second_invoice_not_found", "no invoice"),
+        ("no_second_factor", "without an approved PIN"),
+        ("phone_was_stolen", "address"),
     ],
 )
-def test_it_cannot_fight_against_its_own_records(
+def test_it_cannot_fight_against_the_records_without_the_customers_words(
     desk: DisputeToolbox, data: DisputeData, variant: str, because: str
 ) -> None:
     dispute = practice(data, variant)
-    everything = [r.id for r in data.records if r.customer_id == dispute.customer_id]
 
-    result, _ = run(
-        desk, dispute, collect(*everything), recommend(Choice.FIGHT, *everything)
-    )
+    result, model = run(desk, dispute, collect(), recommend(Choice.FIGHT))
 
-    assert result.choice == Choice.MORE_PROOF
+    assert (result.model_choice, result.choice) == (Choice.FIGHT, Choice.MORE_PROOF)
     assert because in (result.detail or "")
+    assert model.moves == []  # So it was never asked for a reply.
 
 
-def test_a_small_refund_does_not_prove_the_whole_one(
+def test_a_couriers_note_is_no_reason_to_fight(
     desk: DisputeToolbox, data: DisputeData
 ) -> None:
-    dispute = next(
-        d
-        for n in range(3)
-        if on_file(
-            data, d := practice(data, "refund_promised_and_never_made", n), "refund"
-        )
-    )
-    everything = [r.id for r in data.records if r.customer_id == dispute.customer_id]
+    dispute = practice(data, "parcel_lost")
+    *_, last = on_file(data, dispute, "delivery")
 
     result, _ = run(
-        desk, dispute, collect(*everything), recommend(Choice.FIGHT, *everything)
+        desk,
+        dispute,
+        collect(last.id),
+        recommend(Choice.FIGHT, last.id, explained_by=last.id),
     )
 
     assert result.choice == Choice.MORE_PROOF
-    assert "full amount" in (result.detail or "")
+
+
+def test_made_up_words_explain_nothing(desk: DisputeToolbox, data: DisputeData) -> None:
+    dispute = practice(data, "parcel_lost")
+    made_up = recommend(Choice.FIGHT, explained_by="msg_invented")
+
+    result, _ = run(desk, dispute, collect(), made_up)
+
+    assert (result.stop_reason, result.choice) == ("rejected", None)
+    assert "msg_invented" in (result.detail or "")
 
 
 # --- Facts in the reply -------------------------------------------------------------
@@ -174,7 +206,7 @@ def test_a_small_refund_does_not_prove_the_whole_one(
 
 @pytest.fixture
 def fight(data: DisputeData) -> Dispute:
-    return practice(data, "goods_delivered_with_proof")
+    return practice(data, "handed_over_with_proof")
 
 
 def reply_with(
@@ -183,7 +215,7 @@ def reply_with(
     dispute: Dispute,
     *sentences: tuple[str, list[str]],
 ) -> DisputeRun:
-    proof = [r.id for r in data.records if r.customer_id == dispute.customer_id]
+    proof = [r.id for r in on_file(data, dispute, "delivery")]
     result, _ = run(
         desk,
         dispute,
@@ -204,7 +236,7 @@ def assert_no_reply(result: DisputeRun, because: str) -> None:
 def test_a_fact_without_evidence_is_rejected(
     desk: DisputeToolbox, data: DisputeData, fight: Dispute
 ) -> None:
-    (parcel,) = on_file(data, fight, "delivery")
+    *_, parcel = on_file(data, fight, "delivery")
 
     result = reply_with(
         desk,
@@ -240,14 +272,14 @@ def test_another_customers_record_is_rejected(
     [
         "It was delivered on 31 February 2019.",
         "The customer paid ₹99,99,999.00.",
-        "The courier's reference is 5550001234.",
+        "The courier's reference is 555000123499.",
         "It belongs to order_madeUpByTheAI1.",
     ],
 )
 def test_a_number_or_id_that_the_record_does_not_have_is_rejected(
     desk: DisputeToolbox, data: DisputeData, fight: Dispute, sentence: str
 ) -> None:
-    (parcel,) = on_file(data, fight, "delivery")
+    *_, parcel = on_file(data, fight, "delivery")
 
     result = reply_with(desk, data, fight, (sentence, [parcel.id]))
 
@@ -257,8 +289,15 @@ def test_a_number_or_id_that_the_record_does_not_have_is_rejected(
 def test_true_amounts_and_dates_are_fine_however_they_are_written(
     desk: DisputeToolbox, data: DisputeData, fight: Dispute
 ) -> None:
-    (parcel,) = on_file(data, fight, "delivery")
-    (invoice,) = on_file(data, fight, "invoice")
+    *_, parcel = on_file(data, fight, "delivery")
+    invoice = next(
+        i
+        for i in on_file(data, fight, "invoice")
+        if i.details["payment_id"] == fight.payment_id
+    )
+    order = next(
+        o for o in on_file(data, fight, "order") if o.id == invoice.details["order_id"]
+    )
     rupees = fight.amount_paise // 100
     day = parcel.happened_at + timedelta(hours=5, minutes=30)
     lakh = f"{rupees // 1000},{rupees % 1000:03}" if rupees >= 1000 else str(rupees)
@@ -269,7 +308,7 @@ def test_true_amounts_and_dates_are_fine_however_they_are_written(
         fight,
         (f"The invoice is for ₹{lakh}.00.", [invoice.id]),
         (f"The parcel arrived on {day.day} {day:%B %Y}.", [parcel.id]),
-        (f"It went to {parcel.details['address']}.", [parcel.id]),
+        (f"It went to {order.details['address']}.", [order.id]),
     )
 
     assert result.stop_reason == "decided", result.detail
@@ -278,7 +317,7 @@ def test_true_amounts_and_dates_are_fine_however_they_are_written(
 def test_a_reply_longer_than_razorpay_allows_is_rejected(
     desk: DisputeToolbox, data: DisputeData, fight: Dispute
 ) -> None:
-    (parcel,) = on_file(data, fight, "delivery")
+    *_, parcel = on_file(data, fight, "delivery")
     long = ("The parcel was delivered to the customer's own address. " * 5, [parcel.id])
 
     result = reply_with(desk, data, fight, *[long] * 5)
@@ -293,7 +332,7 @@ def test_a_reply_longer_than_razorpay_allows_is_rejected(
 def test_it_stops_once_the_deadline_has_passed(
     desk: DisputeToolbox, data: DisputeData, seconds: int, stopped: bool
 ) -> None:
-    dispute = practice(data, "parcel_was_lost")
+    dispute = practice(data, "parcel_lost")
     now = dispute.respond_by + timedelta(seconds=seconds)
     model = ScriptedModel(collect(), recommend(Choice.ACCEPT))
 
@@ -308,25 +347,60 @@ def test_it_stops_once_the_deadline_has_passed(
 # --- When things go wrong -----------------------------------------------------------
 
 
-def test_a_dispute_without_a_reason_goes_to_a_person(
-    desk: DisputeToolbox, data: DisputeData, engine: Engine
+@pytest.mark.parametrize(
+    ("change", "stop_reason", "because"),
+    [
+        ("gateway_code = NULL", "no_rule", "no network code"),
+        ("gateway_code = '9999'", "no_rule", "no rule for"),
+        ("customer_id = NULL", "no_records", "no record of payment"),
+        ("customer_id = 'cust_unknown'", "no_records", "on file"),
+        ("status = 'under_review'", "not_open", "under_review"),
+    ],
+)
+def test_a_dispute_it_cannot_deal_with_goes_to_a_person(
+    desk: DisputeToolbox,
+    data: DisputeData,
+    engine: Engine,
+    change: str,
+    stop_reason: str,
+    because: str,
 ) -> None:
-    dispute = practice(data, "parcel_was_lost")
+    dispute = practice(data, "parcel_lost")
+    before = {
+        "id": dispute.id,
+        "code": dispute.gateway_code,
+        "customer": dispute.customer_id,
+    }
     with engine.begin() as connection:
         connection.execute(
-            text("UPDATE oppslab.dispute SET reason = NULL WHERE id = :id"),
-            {"id": dispute.id},
+            text(f"UPDATE oppslab.dispute SET {change} WHERE id = :id"), before
         )
     try:
-        result, _ = run(desk, dispute)
+        result, model = run(desk, dispute)
     finally:
         with engine.begin() as connection:
             connection.execute(
-                text("UPDATE oppslab.dispute SET reason = :r WHERE id = :id"),
-                {"r": dispute.reason, "id": dispute.id},
+                text(
+                    "UPDATE oppslab.dispute SET gateway_code = :code, status = 'open', "
+                    "customer_id = :customer WHERE id = :id"
+                ),
+                before,
             )
 
-    assert (result.stop_reason, result.choice) == ("no_reason", None)
+    assert (result.stop_reason, result.choice) == (stop_reason, None)
+    assert because in (result.detail or "")
+    assert model.seen == []
+
+
+def test_a_file_too_long_to_read_whole_is_not_read_in_part(
+    desk: DisputeToolbox, data: DisputeData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(DisputeToolbox, "max_rows", 10)
+
+    result, model = run(desk, practice(data, "parcel_lost"))
+
+    assert (result.stop_reason, model.seen) == ("no_records", [])
+    assert "too many to read" in (result.detail or "")
 
 
 def test_a_made_up_record_can_not_be_collected(
@@ -349,7 +423,7 @@ def test_a_made_up_record_can_not_be_collected(
 def test_the_wrong_kind_of_answer_gets_one_reminder(
     desk: DisputeToolbox, data: DisputeData, bad: AIMessage
 ) -> None:
-    dispute = practice(data, "parcel_was_lost")
+    dispute = practice(data, "parcel_lost")
 
     helped, _ = run(desk, dispute, bad, collect(), recommend(Choice.ACCEPT))
     stuck, _ = run(desk, dispute, bad, bad)
@@ -380,7 +454,7 @@ def test_it_keeps_to_its_limits(
 def test_the_conversation_only_grows_and_the_tools_stay_the_same(
     desk: DisputeToolbox, data: DisputeData
 ) -> None:
-    dispute = practice(data, "parcel_was_lost")
+    dispute = practice(data, "parcel_lost")
 
     _, model = run(desk, dispute, collect(), recommend(Choice.ACCEPT))
 
@@ -389,60 +463,53 @@ def test_the_conversation_only_grows_and_the_tools_stay_the_same(
     assert second[: len(first)] == first
 
 
-def test_the_rule_in_the_prompt_is_the_one_for_its_day(
-    desk: DisputeToolbox, data: DisputeData
-) -> None:
-    old = practice(data, "raised_before_the_receipt_rule")
-    new = practice(data, "raised_after_the_receipt_rule")
-
-    _, asked_old = run(desk, old, collect(), recommend(Choice.MORE_PROOF))
-    _, asked_new = run(desk, new, collect(), recommend(Choice.MORE_PROOF))
-
-    assert "payment_receipt" not in asked_old.seen[0][1].text
-    assert "payment_receipt" in asked_new.seen[0][1].text
-
-
 def test_an_old_dispute_keeps_its_old_rule_when_it_is_handled_later(
-    desk: DisputeToolbox, data: DisputeData
+    desk: DisputeToolbox, data: DisputeData, engine: Engine
 ) -> None:
-    raised_on_the_last_day = practice(data, "raised_before_the_receipt_rule")
+    """UPI code 1084 has no rule from 25 November 2026, but this one came before."""
+    dispute = practice(data, "two_real_orders")
+    raised = datetime(2026, 11, 24, 15, tzinfo=UTC)
+    before = {
+        "id": dispute.id,
+        "network": dispute.network,
+        "code": dispute.gateway_code,
+        "raised": dispute.created_at,
+        "by": dispute.respond_by,
+    }
+    change = text(
+        "UPDATE oppslab.dispute SET network = :network, gateway_code = :code, "
+        "created_at = :raised, respond_by = :by WHERE id = :id"
+    )
+    moved = before | {
+        "network": "UPI",
+        "code": "1084",
+        "raised": raised,
+        "by": raised + timedelta(days=9),
+    }
     model = ScriptedModel(collect(), recommend(Choice.MORE_PROOF))
+    with engine.begin() as connection:
+        connection.execute(change, moved)
+    try:
+        two_days_later = raised + timedelta(days=2)
+        result = handle_dispute(dispute.id, model, desk, now=two_days_later)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(change, before)
 
-    two_days_later = raised_on_the_last_day.created_at + timedelta(days=2)
-    result = handle_dispute(raised_on_the_last_day.id, model, desk, now=two_days_later)
-
-    assert result.missing == []
+    assert result.stop_reason == "decided"
+    assert "Duplicate Processing" in model.seen[0][1].text
 
 
 def test_code_doesnt_give_up_money_when_the_shop_has_all_the_proof(
     desk: DisputeToolbox, data: DisputeData
 ) -> None:
     """The model may be wrong, or a hidden instruction may have told it to accept."""
-    dispute = practice(data, "goods_delivered_with_proof")
-    model = ScriptedModel(collect(), recommend(Choice.ACCEPT))
+    dispute = practice(data, "handed_over_with_proof")
 
-    result = handle_dispute(
-        dispute.id, model, desk, now=dispute.created_at + timedelta(hours=1)
-    )
+    result, _ = run(desk, dispute, collect(), recommend(Choice.ACCEPT))
 
     assert (result.model_choice, result.choice) == (Choice.ACCEPT, Choice.MORE_PROOF)
-    assert "all the needed proof" in str(result.detail)
-
-
-@pytest.mark.parametrize(
-    "variant", ["parcel_was_lost", "raised_after_the_receipt_rule"]
-)
-def test_an_acceptance_stands_when_the_records_dont_speak_against_it(
-    desk: DisputeToolbox, data: DisputeData, variant: str
-) -> None:
-    dispute = practice(data, variant)
-    model = ScriptedModel(collect(), recommend(Choice.ACCEPT))
-
-    result = handle_dispute(
-        dispute.id, model, desk, now=dispute.created_at + timedelta(hours=1)
-    )
-
-    assert (result.choice, result.stop_reason) == (Choice.ACCEPT, "decided")
+    assert "prove the shop's side" in str(result.detail)
 
 
 @pytest.mark.parametrize("words", ["It arrived [see note].", "It arrived]."])
@@ -450,8 +517,8 @@ def test_a_reply_cannot_bring_its_own_brackets(
     desk: DisputeToolbox, data: DisputeData, words: str
 ) -> None:
     """Whatever stands in square brackets is read as evidence later on."""
-    dispute = practice(data, "goods_delivered_with_proof")
-    (parcel,) = on_file(data, dispute, "delivery")
+    dispute = practice(data, "handed_over_with_proof")
+    *_, parcel = on_file(data, dispute, "delivery")
 
     result, _ = run(
         desk,
@@ -468,10 +535,10 @@ def test_a_reply_cannot_bring_its_own_brackets(
 def test_evidence_that_cannot_be_turned_into_a_file_stops_the_reply(
     desk: DisputeToolbox, data: DisputeData, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    dispute = practice(data, "goods_delivered_with_proof")
-    (parcel,) = on_file(data, dispute, "delivery")
+    dispute = practice(data, "handed_over_with_proof")
+    *_, parcel = on_file(data, dispute, "delivery")
 
-    def cannot(record: RecordRow) -> bytes:
+    def cannot(record: Saved) -> bytes:
         raise CannotDrawError(f"{record.id} has characters that can't be drawn")
 
     monkeypatch.setattr("oppslab.agent.draw", cannot)

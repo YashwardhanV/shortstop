@@ -141,6 +141,8 @@ class Calculation(BaseModel):
 
 
 class Toolbox:
+    max_rows = MAX_ROWS
+
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
 
@@ -245,7 +247,7 @@ class Toolbox:
         self, row_type: type[R], query: Select[*tuple[Any, ...]]
     ) -> Result[R]:
         counted = query.add_columns(func.count().over().label("total_rows"))
-        found = self.connection.execute(counted.limit(MAX_ROWS)).mappings().all()
+        found = self.connection.execute(counted.limit(self.max_rows)).mappings().all()
         total = found[0]["total_rows"] if found else 0
         return Result(
             rows=[row_type.model_validate(dict(row)) for row in found],

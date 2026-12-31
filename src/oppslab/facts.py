@@ -10,8 +10,9 @@ from calendar import month_name
 from collections.abc import Sequence
 from decimal import Decimal
 
-from oppslab.rulebook import IST, Reason
-from oppslab.tools import DisputeRow, RecordRow
+from oppslab.casefile import DisputeFacts
+from oppslab.records import DAY_ONLY, Saved
+from oppslab.rulebook import IST
 
 ID = re.compile(r"\b[a-z]+_\w+")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -21,20 +22,19 @@ MONTHS = {name.lower(): number for number, name in enumerate(month_name) if name
 
 
 def unsupported(
-    sentence: str, cited: Sequence[RecordRow], dispute: DisputeRow
+    sentence: str, cited: Sequence[Saved], dispute: DisputeFacts
 ) -> list[str]:
     """The IDs, numbers and months in a sentence that its records don't have."""
-    ids = {dispute.id, dispute.payment_id, dispute.order_id}
+    ids = {dispute.id, dispute.payment_id}
     numbers, months = {Decimal(dispute.amount_paise) / 100}, set[int]()
     for record in cited:
         ids.add(record.id)
         at = record.happened_at.astimezone(IST)
         months.add(at.month)
-        twelve_hour = at.hour % 12 or 12
-        numbers |= {
-            Decimal(n)
-            for n in (at.day, at.month, at.year, at.hour, twelve_hour, at.minute)
-        }
+        when = [at.day, at.month, at.year]
+        if record.kind not in DAY_ONLY:
+            when += [at.hour, at.hour % 12 or 12, at.minute]
+        numbers |= {Decimal(n) for n in when}
         for name, value in record.details.items():
             if (record.kind, name) in TYPED:
                 continue
@@ -67,7 +67,7 @@ def unsupported(
 
 
 def unproved_facts(
-    reply: str, opening: str, records: Sequence[RecordRow], dispute: DisputeRow
+    reply: str, opening: str, records: Sequence[Saved], dispute: DisputeFacts
 ) -> list[str]:
     """Check a finished reply from its text alone, as the bank would get it.
 
@@ -89,61 +89,3 @@ def unproved_facts(
 
 def numbers_in(text: str) -> set[Decimal]:
     return {Decimal(found.replace(",", "")) for found in NUMBER.findall(text)}
-
-
-def why_not_fight(dispute: DisputeRow, records: Sequence[RecordRow]) -> str | None:
-    """What in the shop's own records speaks against fighting this dispute."""
-    of = {
-        kind: [record.details for record in records if record.kind == kind]
-        for kind in {record.kind for record in records}
-    }
-    customer = next(iter(of.get("customer", [])), {})
-    match Reason(dispute.reason or ""):
-        case Reason.GOODS_NOT_RECEIVED:
-            parcels = of.get("delivery", [])
-            arrived = [parcel for parcel in parcels if parcel["status"] == "delivered"]
-            if not arrived:
-                statuses = ", ".join(str(parcel["status"]) for parcel in parcels)
-                return f"the parcel wasn't delivered: {statuses or 'no record'}"
-            if all(p["address"] != customer.get("address") for p in arrived):
-                return "the parcel went to another address"
-        case Reason.REFUND_NOT_PROCESSED:
-            whole = [
-                refund
-                for refund in of.get("refund", [])
-                if refund["payment_id"] == dispute.payment_id
-                and refund["amount_paise"] == dispute.amount_paise
-                and refund["status"] == "processed"
-            ]
-            if not whole:
-                return "there is no refund of the full amount"
-            paid = {
-                (entry["reference"], entry["paid_out_paise"])
-                for entry in of.get("bank", [])
-            }
-            if not any((r["reference"], r["amount_paise"]) in paid for r in whole):
-                return "the refund never left the bank account"
-        case Reason.CHARGED_TWICE:
-            logins = of.get("authorisation", [])
-            orders = {login["order_id"] for login in logins}
-            if len(logins) < 2:
-                return "there aren't two logins to compare"
-            if len(orders) < len(logins):
-                return "both payments are for the same order"
-            if not orders <= {invoice["order_id"] for invoice in of.get("invoice", [])}:
-                return "one of the orders has no invoice"
-        case Reason.NOT_RECOGNISED:
-            mine = [
-                login
-                for login in of.get("authorisation", [])
-                if login["payment_id"] == dispute.payment_id
-            ]
-            if not mine:
-                return "there is no login for this payment"
-            if any(
-                (login["payer_name"], login["device"])
-                != (customer.get("name"), customer.get("device"))
-                for login in mine
-            ):
-                return "somebody else seems to have paid"
-    return None

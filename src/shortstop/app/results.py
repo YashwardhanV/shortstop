@@ -41,6 +41,10 @@ def score_reports() -> list[Path]:
     return sorted(REPORTS.glob("scores-*.md"))
 
 
+def dispute_score_reports() -> list[Path]:
+    return sorted(REPORTS.glob("disputes-*.md"))
+
+
 def tables(text: str) -> list[list[dict[str, str]]]:
     """Every table in a Markdown report, as rows of named cells."""
     found: list[list[dict[str, str]]] = []

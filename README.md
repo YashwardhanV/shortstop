@@ -216,14 +216,12 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 ## OppsLab
 
-**There are two versions of it for now.** They were built side by side, and the plan is to keep one.
+The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
 
-- [`src/oppslab`](src/oppslab/README.md) shares Shortstop's guard, approvals and database. It is described here.
-- [`oppslab`](oppslab/README.md) is a separate project. It only advises and drafts, but its test disputes are harder, because most of them turn on what people wrote.
+- **What it has to beat:** plain rules get 10 of the 30 practice disputes right and 6 wrong ([table](reports/dispute-rules-baseline.md)). In those 6 the records look settled, and somebody's words say otherwise.
+- **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 
-The version in `src/oppslab` has its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
-
-Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 16, and 4 are left for that person to notice** ([report](reports/dispute-attacks.md)).
+The folder [`oppslab`](oppslab/README.md) is an earlier, separate version. Its disputes and rulebook have been moved into this one, and it is only kept until its owner agrees to delete it.
 
 ## Things worth knowing
 

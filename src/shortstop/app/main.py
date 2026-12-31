@@ -12,7 +12,13 @@ import pandas as pd
 import streamlit as st
 
 from shortstop.app.demo import DemoStore
-from shortstop.app.results import pieces, report, score_reports, worst_case_rows
+from shortstop.app.results import (
+    dispute_score_reports,
+    pieces,
+    report,
+    score_reports,
+    worst_case_rows,
+)
 from shortstop.app.views import (
     ACTIONS,
     CAUSES,
@@ -330,15 +336,18 @@ def show_advice(run: DisputeRunView) -> None:
     st.subheader(advice(run))
     if run.stop_reason == "deadline_passed":
         st.write("The deadline had passed, so the model was never asked.")
-    if run.missing:
-        kinds = " and ".join(PROOF.get(kind, kind) for kind in run.missing)
-        st.warning(f"Still missing: {kinds}.")
+    if run.missing and run.choice == "MORE_PROOF":
+        kinds = ", ".join(PROOF.get(kind, kind) for kind in run.missing)
+        st.warning(f"The rule also asks for this, and it isn't on file: {kinds}.")
     if run.model_choice and run.model_choice != run.choice:
         st.warning(
             f"The model said “{CHOICES[run.model_choice].lower()}”. Code overruled it."
         )
     if run.detail:
         st.code(run.detail, language=None, wrap_lines=True)
+    if run.rests_on:
+        st.caption("The other records say otherwise. The advice rests on these words")
+        st.code(run.rests_on, language=None, wrap_lines=True)
     if run.why:
         st.caption("In the model's own words")
         st.code(run.why, language=None, wrap_lines=True)
@@ -391,6 +400,9 @@ def show_approval(store: Store, view: ApprovalView, handled: set[str]) -> None:
             language=None,
             wrap_lines=True,
         )
+        if view.rests_on:
+            st.warning("The records alone say otherwise. This rests on what was typed:")
+            st.code(view.rests_on, language=None, wrap_lines=True)
         if view.explanation:
             st.caption("In the model's own words. Check them against the evidence")
             st.code(view.explanation, language=None, wrap_lines=True)
@@ -454,6 +466,21 @@ def show_results(store: Store) -> None:
             show_report(path.read_text())
     with st.expander("The rules that the agent has to beat", expanded=not scores):
         show_report(report("rules-baseline.md"))
+
+    st.header("Is its advice on disputes right?")
+    measured = dispute_score_reports()
+    if not measured:
+        st.write(
+            "**Not measured yet.** No real model has been scored. Until then, this is "
+            "what plain rules manage without reading a single message."
+        )
+    for path in measured:
+        with st.expander(path.stem, expanded=True):
+            show_report(path.read_text())
+    with st.expander(
+        "The rules that the dispute agent has to beat", expanded=not measured
+    ):
+        show_report(report("dispute-rules-baseline.md"))
 
 
 def show_report(text: str) -> None:

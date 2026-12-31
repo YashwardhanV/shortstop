@@ -10,7 +10,8 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from oppslab.models import Dispute, DisputeRunRecord, ProofRecord
-from oppslab.rulebook import IST
+from oppslab.rulebook import IST, complaint
+from oppslab.view import when
 from shortstop.models import (
     Approval,
     GuardDecision,
@@ -125,6 +126,8 @@ class About:
     reason: str
     # The agent's own words. They may be wrong.
     explanation: str | None
+    # The message or note that the advice rests on, when the records say otherwise.
+    rests_on: str | None = None
     # The exact reply to the bank, and the records whose pictures go with it.
     words: str | None = None
     files: tuple[str, ...] = ()
@@ -155,13 +158,16 @@ def about_dispute(session: Session, proposal: Proposal, dispute_id: str) -> Abou
         else None
     )
     content = json.loads(proposal.content) if proposal.content else {}
-    complaint = (dispute.reason or "no reason given").replace("_", " ").lower()
+    says = (complaint(dispute) or "no reason given").replace("_", " ").lower()
     answer_by = dispute.respond_by.astimezone(IST)
     return About(
         subject=dispute.id,
-        reason=f"The customer says: {complaint}. "
+        reason=f"The customer says: {says}. "
         f"Answer by {answer_by:%d %b %Y, %H:%M} in India",
         explanation=plain(run.why) if run and run.why else None,
+        rests_on=(
+            evidence(session, run.explained_by) if run and run.explained_by else None
+        ),
         # All of it, because this is what the bank will get.
         words=plain(content["summary"], limit=5_000) if content else None,
         files=tuple(str(file["record_id"]) for file in content.get("files", [])),
@@ -184,6 +190,8 @@ def review(session: Session, proposal_id: UUID) -> str:
         "  Evidence:",
         *(f"    - {evidence(session, ref)}" for ref in proposal.evidence_ids),
     ]
+    if what.rests_on is not None:
+        lines.append(f"  Against the other records, it rests on: {what.rests_on}")
     if what.words is not None:
         lines.append(f"  The bank will read: {what.words}")
         lines.append(f"  With these files: {', '.join(what.files) or 'none'}")
@@ -221,7 +229,7 @@ def evidence(session: Session, record_id: str) -> str:
 
 def describe(record: ProofRecord) -> str:
     """A record's details in one line, with amounts in rupees."""
-    parts = [f"{record.happened_at.astimezone(IST):%d %b %Y, %H:%M}"]
+    parts = [when(record)]
     for name, value in record.details.items():
         label, _, unit = name.rpartition("_")
         if unit == "paise":

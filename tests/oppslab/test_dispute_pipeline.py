@@ -13,12 +13,13 @@ from sqlalchemy.orm import Session
 
 from oppslab.models import DisputeRunRecord
 from oppslab.pipeline import answer, new_disputes
-from oppslab.testdata import Choice, DisputeData, generate, load
+from oppslab.rulebook import Choice
+from oppslab.testdata import DisputeData, generate, load
 from oppslab.tools import DisputeToolbox
 from shortstop.answers import LockedCaseError
 from shortstop.config import Settings
 from shortstop.guard import Outcome
-from shortstop.models import Proposal
+from shortstop.models import AuditEvent, Proposal
 from shortstop.tools import open_toolbox
 
 HOUR = timedelta(hours=1)
@@ -42,7 +43,7 @@ def desk(agent_settings: Settings, data: DisputeData) -> Iterator[DisputeToolbox
 def test_a_fight_ends_up_waiting_for_a_person(
     engine: Engine, data: DisputeData, desk: DisputeToolbox
 ) -> None:
-    dispute = practice(data, "refund_made_and_seen_in_the_bank")
+    dispute = practice(data, "refund_on_the_statement")
     (refund,) = on_file(data, dispute, "refund")
     model = ScriptedModel(
         collect(refund.id),
@@ -56,13 +57,16 @@ def test_a_fight_ends_up_waiting_for_a_person(
     with Session(engine) as session:
         proposal = session.scalars(select(Proposal)).one()
         run = session.scalars(select(DisputeRunRecord)).one()
+        times = session.scalars(select(AuditEvent.at)).all()
     assert (proposal.dispute_id, proposal.dispute_run_id) == (dispute.id, run.id)
+    # One clock for the whole story, or the steps would seem to be out of order.
+    assert set(times) == {dispute.created_at + HOUR}
 
 
 def test_nothing_is_proposed_when_more_proof_is_needed(
     engine: Engine, data: DisputeData, desk: DisputeToolbox
 ) -> None:
-    dispute = practice(data, "no_delivery_scan_yet")
+    dispute = practice(data, "bare_scan_and_a_denial")
     model = ScriptedModel(collect(), recommend(Choice.MORE_PROOF))
 
     ended = answer(engine, desk, model, dispute.id, dispute.created_at + HOUR)

@@ -4,6 +4,15 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The two OppsLabs are one
+- The user chose to keep `src/oppslab/` as the base. The other version's 100 disputes, rulebook, plain rules and API examples were moved into it. All 4,233 rows are the same as in the original, and the plain rules get the same 10 right and 6 wrong.
+- The old check blocked every fight with a piece of proof missing. In the new disputes that would stop fights that are right, so the check now goes by who said what: words only count against the side that wrote them.
+- Dropped: the rule that UPI disputes from 25 November need a payment receipt. No source says so.
+- Fixed: the importer refused disputes in the form that Razorpay's own API reference prints, and treated an account without disputes as an error.
+- The attack test got harder. Code now stops 14 of 20 instead of 16, 6 are left for a person, and still none is sent without one.
+- 23 planted bugs. The tests missed 3 at first, and catch all of them now.
+- The first 100 disputes are gone. No model had been scored on them, so no result was lost.
+
 ### Phases 7 to 11 are on `main`
 - `main` had four commits from the user's “OppsLab” session: a second dispute agent in `oppslab/`. They were merged, and nothing of either version was removed.
 

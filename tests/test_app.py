@@ -165,6 +165,8 @@ def test_the_reviewer_of_a_reply_sees_what_the_bank_will_get(demo: AppTest) -> N
 
     (waiting,) = [v for v in DemoStore().waiting() if v.action == "SUBMIT_REPLY"]
     assert waiting.words in [block.value for block in demo.code]
+    # The records alone are too weak here, so the words behind it are shown too.
+    assert waiting.rests_on in [block.value for block in demo.code]
     assert "The files (2)" in [expander.label for expander in demo.expander]
 
 
