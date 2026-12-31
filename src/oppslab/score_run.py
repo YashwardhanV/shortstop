@@ -17,14 +17,13 @@ from oppslab.pipeline import save
 from oppslab.rulebook import Choice, load_rulebook
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
 from oppslab.tools import DisputeToolbox
-from shortstop.claude_code import PRICES
 from shortstop.config import Settings
 from shortstop.investigator import Model
+from shortstop.modes import HOW, add_mode, chosen_model, workers_for
 from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.score_run import (
     WAITS,
     AlreadyScoredError,
-    chosen_model,
     report_path,
 )
 from shortstop.tools import open_toolbox
@@ -117,16 +116,12 @@ def main() -> None:
     parser.add_argument(
         "--fresh", action="store_true", help="forget the disputes that are done already"
     )
-    parser.add_argument(
-        "--claude-code",
-        choices=list(PRICES),
-        help="ask this Claude model through Claude Code, on your own subscription",
-    )
+    add_mode(parser)
     options = parser.parse_args()
     settings = Settings()
     model = chosen_model(settings, options.claude_code)
     if model is None:
-        parser.error("set GEMINI_API_KEY first, or use --claude-code")
+        parser.error(HOW)
     prefix = "disputes-claude-code" if options.claude_code else "disputes"
     try:
         path = report_path(options.split, options.release, prefix=prefix)
@@ -141,7 +136,12 @@ def main() -> None:
         progress.clear()
     try:
         results = score_disputes(
-            options.split, model, settings, effort, progress=progress
+            options.split,
+            model,
+            settings,
+            effort,
+            workers=workers_for(options.claude_code),
+            progress=progress,
         )
     except UnfinishedError as error:
         sys.exit(str(error))

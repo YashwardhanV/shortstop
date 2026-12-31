@@ -4,6 +4,14 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Two modes, and Shortstop's practice score with Claude
+- Every program with an agent now has a free mode (Gemini, the default) and `--claude-code haiku`. Claude is never used just because a Gemini key is missing.
+- **Shortstop with Claude Haiku: 56 of 60 on practice**, the same as free Gemini, with the same instructions. All three targets are met by both.
+- The first Claude run also got 56, but two right answers were lost to our format: a list inside a list, which Claude closed with the wrong bracket. Now it writes one line per lookup.
+- Before that, Claude was told that it can't look anything up. That was true for OppsLab only.
+- 12 planted bugs. One got through at first, and its test was added.
+- Both models miss double charges when they use up their 8 lookups before they check the second payment. This was left as it is, so that both scores are about the same instructions.
+
 ### OppsLab's final score: 62 of 70, all targets met
 - 70 locked disputes, run once as release `v2.0` with Claude Haiku 5.5 through Claude Code, from commit `0572cdb`. Nothing was changed during the run.
 - 0 of 25 customers who were right were fought, and all 31 fights were right.

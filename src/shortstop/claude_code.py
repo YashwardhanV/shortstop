@@ -61,6 +61,17 @@ below are forms to fill in. Answer with exactly one JSON object and nothing else
 The forms:
 """
 
+LOOKUPS = """
+
+You have no tools of your own. Ask for the ones below in your answer. Somebody runs \
+them and adds the results to the conversation. Answer with JSON objects in this form \
+and nothing else, one line for each tool that you ask for. Never write a result \
+yourself:
+{"tool": "<name of the tool>", "args": {<its fields>}}
+
+The tools:
+"""
+
 
 class ClaudeCodeModel:
     def __init__(self, model: str, effort: str, program: str = "claude") -> None:
@@ -85,7 +96,7 @@ class ClaudeCodeModel:
                 "left for you."
             )
         rules = "\n\n".join(m.text for m in messages if isinstance(m, SystemMessage))
-        lines = self.run(rules + FORMS + forms(tools), told(messages), seconds)
+        lines = self.run(rules + how_to_answer(tools), told(messages), seconds)
 
         for line in lines:
             match line.get("type"), line.get("subtype"):
@@ -160,9 +171,13 @@ class ClaudeCodeModel:
             raise OutOfQuotaError("The Claude plan's limit is used up.")
 
 
-def forms(tools: Sequence[Callable[..., Any] | type]) -> str:
-    """The same names, descriptions and fields that other models get as tools."""
-    return "\n".join(
+def how_to_answer(tools: Sequence[Callable[..., Any] | type]) -> str:
+    """The same names, descriptions and fields that other models get as tools.
+
+    A class is only a form to fill in. A function gives a result back.
+    """
+    only_forms = all(isinstance(tool, type) for tool in tools)
+    return (FORMS if only_forms else LOOKUPS) + "\n".join(
         json.dumps(convert_to_openai_tool(tool)["function"]) for tool in tools
     )
 
@@ -170,33 +185,50 @@ def forms(tools: Sequence[Callable[..., Any] | type]) -> str:
 def told(messages: Sequence[BaseMessage]) -> str:
     """The conversation so far, because every call starts from nothing."""
     parts = []
+    asked: dict[str | None, str] = {}
     for message in messages:
         if isinstance(message, SystemMessage):
             continue
         if isinstance(message, AIMessage):
-            calls = [
-                json.dumps({"tool": call["name"], "args": call["args"]})
+            asked = {
+                call["id"]: json.dumps({"tool": call["name"], "args": call["args"]})
                 for call in message.tool_calls
-            ]
-            parts.append("Your answer was:\n" + ("\n".join(calls) or message.text))
+            }
+            answer = "\n".join(asked.values()) or message.text
+            parts.append(f"Your answer was:\n{answer}")
         elif isinstance(message, ToolMessage):
-            parts.append(f"The reply to it:\n{message.text}")
+            # With several, each result has to say what it is the result of.
+            to = asked.get(message.tool_call_id, "it") if len(asked) > 1 else "it"
+            parts.append(f"The reply to {to}:\n{message.text}")
         else:
             parts.append(message.text)
     return "\n\n".join(parts)
 
 
 def filled_in(text: str) -> list[Any]:
-    """The one form in the answer. None if there isn't exactly one that can be read."""
-    start, end = text.find("{"), text.rfind("}")
-    try:
-        found = json.loads(text[start : end + 1])
-    except ValueError:
-        return []
-    if not isinstance(found, dict) or not isinstance(found.get("args"), dict):
-        return []
-    name = found.get("tool")
-    if not isinstance(name, str):
-        return []
-    call_id = f"call_{uuid4().hex}"
-    return [{"name": name, "args": found["args"], "id": call_id, "type": "tool_call"}]
+    """The calls in the answer, in order. None at all if any of it can't be read."""
+    calls, rest = [], text
+    while "{" in rest:
+        rest = rest[rest.index("{") :]
+        try:
+            found, end = json.JSONDecoder().raw_decode(rest)
+        except ValueError:
+            return []
+        call = one_call(found)
+        if call is None:
+            return []
+        calls.append(call)
+        rest = rest[end:]
+    return calls
+
+
+def one_call(found: dict[str, Any]) -> dict[str, Any] | None:
+    name, args = found.get("tool"), found.get("args")
+    if not isinstance(name, str) or not isinstance(args, dict):
+        return None
+    return {
+        "name": name,
+        "args": args,
+        "id": f"call_{uuid4().hex}",
+        "type": "tool_call",
+    }

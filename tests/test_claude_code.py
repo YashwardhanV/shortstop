@@ -3,6 +3,7 @@
 import json
 import stat
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ from langchain_core.messages import (
 
 from oppslab.agent import TOOLS
 from shortstop.claude_code import ClaudeCodeModel
-from shortstop.investigator import OutOfQuotaError
+from shortstop.investigator import OutOfQuotaError, SubmitAnswer
 
 ANSWER = {"tool": "CollectProof", "args": {"evidence_ids": ["rec_1"]}}
 
@@ -298,3 +299,96 @@ def test_no_answer_in_time_is_a_timeout(
 def test_an_unknown_model_is_refused() -> None:
     with pytest.raises(ValueError, match="gpt"):
         ClaudeCodeModel("gpt", "medium")
+
+
+# --- An agent that looks things up --------------------------------------------------
+
+
+def get_payment(payment_id: str) -> str:
+    """Look up one payment."""
+    return payment_id
+
+
+LOOKUPS: list[Callable[..., Any] | type] = [get_payment, SubmitAnswer]
+
+
+def call_of(name: str, **args: object) -> dict[str, object]:
+    return {"tool": name, "args": args}
+
+
+def test_an_agent_with_lookups_is_told_that_it_has_them(
+    program: Program, claude: ClaudeCodeModel
+) -> None:
+    """The words for OppsLab would have made Shortstop's agent give up at once."""
+    claude.reply([SystemMessage("The rules."), HumanMessage("A case.")], LOOKUPS, 30)
+    with_lookups = program.seen["argv"][
+        program.seen["argv"].index("--system-prompt") + 1
+    ]
+    ask(claude)
+    forms_only = program.seen["argv"][program.seen["argv"].index("--system-prompt") + 1]
+
+    assert "can't look anything up" not in with_lookups
+    assert "get_payment" in with_lookups and "SubmitAnswer" in with_lookups
+    assert "one line for each" in with_lookups
+    assert "can't look anything up" in forms_only
+    assert "one line for each" not in forms_only
+
+
+def lines(*calls: object) -> str:
+    return "\n".join(json.dumps(call) for call in calls)
+
+
+@pytest.mark.parametrize(
+    "around", ["{}", "```json\n{}\n```", "I need two:\n{}\nThanks."]
+)
+def test_it_can_ask_for_several_lookups_at_once(
+    program: Program, claude: ClaudeCodeModel, around: str
+) -> None:
+    asked = [call_of("get_payment", payment_id=ref) for ref in ("pay_1", "pay_2")]
+    program.says(around.replace("{}", lines(*asked)))
+
+    reply = claude.reply([HumanMessage("A case.")], LOOKUPS, 30)
+
+    assert [c["args"]["payment_id"] for c in reply.tool_calls] == ["pay_1", "pay_2"]
+    assert len({c["id"] for c in reply.tool_calls}) == 2
+
+
+GOOD = json.dumps(call_of("get_payment", payment_id="pay_1"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"tool": "get_payment"}',
+        f'{GOOD}\n{{"tool": 3, "args": {{}}}}',
+        f'{GOOD}\n{{"tool": "get_payment", "args": {{"payment_id": "pay_2"}}',
+        f'{{"calls": [{GOOD}}}',
+    ],
+)
+def test_nothing_is_guessed_when_a_part_is_unreadable(
+    program: Program, claude: ClaudeCodeModel, text: str
+) -> None:
+    program.says(text)
+
+    reply = claude.reply([HumanMessage("A case.")], LOOKUPS, 30)
+
+    assert (reply.tool_calls, reply.text) == ([], text)
+
+
+def test_each_result_says_which_lookup_it_belongs_to(
+    program: Program, claude: ClaudeCodeModel
+) -> None:
+    calls = [call_of("get_payment", payment_id=ref) for ref in ("pay_1", "pay_2")]
+    program.says(lines(*calls))
+    asked = claude.reply([HumanMessage("A case.")], LOOKUPS, 30)
+    results = [
+        ToolMessage(f"result {n}", tool_call_id=call["id"])
+        for n, call in enumerate(asked.tool_calls, 1)
+    ]
+
+    claude.reply([HumanMessage("A case."), asked, *results], LOOKUPS, 30)
+
+    told = program.seen["stdin"]
+    first, second = told.index("result 1"), told.index("result 2")
+    assert "pay_1" in told[first - 120 : first]
+    assert "pay_2" in told[first:second]

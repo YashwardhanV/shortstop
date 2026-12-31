@@ -18,9 +18,9 @@ from oppslab.propose import propose_answer
 from oppslab.tools import DisputeToolbox
 from shortstop.answers import LockedCaseError
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.guard import Outcome, decide
 from shortstop.investigator import Model, OutOfQuotaError
+from shortstop.modes import HOW, add_mode, chosen_model
 from shortstop.tools import open_toolbox
 
 
@@ -91,11 +91,12 @@ def main() -> None:
         "dispute IDs, it takes every new one."
     )
     parser.add_argument("dispute_ids", nargs="*")
+    add_mode(parser)
     options = parser.parse_args()
     settings = Settings()
-    if settings.gemini_api_key is None:
-        parser.error("set GEMINI_API_KEY first")
-    model = GeminiModel(settings)
+    model = chosen_model(settings, options.claude_code)
+    if model is None:
+        parser.error(HOW)
     engine = create_engine(settings.database_url)
     try:
         with open_toolbox(settings) as tools:

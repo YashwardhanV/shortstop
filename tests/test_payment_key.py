@@ -76,5 +76,5 @@ def test_no_program_with_the_key_loads_a_model(program: str) -> None:
 def test_that_check_would_notice_a_model() -> None:
     """When the model changed, this looked for the old one's name and always passed."""
     assert model_code_loaded_by("shortstop.pipeline") == (
-        "['langchain_google_genai', 'shortstop.gemini']"
+        "['langchain_google_genai', 'shortstop.gemini', 'shortstop.claude_code']"
     )

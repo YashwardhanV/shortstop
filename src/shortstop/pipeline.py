@@ -13,11 +13,11 @@ from sqlalchemy.orm import Session
 
 from shortstop.answers import refuse_locked
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.guard import decide
 from shortstop.investigations import save
 from shortstop.investigator import Investigation, Model, OutOfQuotaError, investigate
 from shortstop.models import AnswerKey, InvestigationRecord, MismatchCase
+from shortstop.modes import HOW, add_mode, chosen_model
 from shortstop.proposals import propose
 from shortstop.rules import explain
 from shortstop.tools import Toolbox, open_toolbox
@@ -102,9 +102,10 @@ def main() -> None:
         "it takes every new one."
     )
     parser.add_argument("case_ids", nargs="*")
+    add_mode(parser)
     options = parser.parse_args()
     settings = Settings()
-    model = GeminiModel(settings) if settings.gemini_api_key else None
+    model = chosen_model(settings, options.claude_code)
     engine = create_engine(settings.database_url)
     left = 0
     try:
@@ -125,4 +126,4 @@ def main() -> None:
         engine.dispose()
     if left:
         need = "case needs" if left == 1 else "cases need"
-        print(f"{left} {need} the agent. Set GEMINI_API_KEY and run this again.")
+        print(f"{left} {need} the agent. To run it, {HOW}.")

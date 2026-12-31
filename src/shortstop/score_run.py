@@ -12,12 +12,11 @@ from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 
 from shortstop.answers import right_causes
-from shortstop.claude_code import PRICES, ClaudeCodeModel
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.investigations import save
 from shortstop.investigator import PROMPT_VERSION, Investigation, Model, investigate
 from shortstop.models import AnswerKey
+from shortstop.modes import HOW, add_mode, chosen_model, workers_for
 from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.rules import explain
 from shortstop.scoring import Attempt, Result, Results, write_report
@@ -133,13 +132,6 @@ def investigate_patiently(
     return replace(run, cost_microusd=spent)
 
 
-def chosen_model(settings: Settings, claude: str | None) -> Model | None:
-    """Gemini with a key, or Claude through Claude Code. None if there is no key."""
-    if claude is not None:
-        return ClaudeCodeModel(claude, settings.agent_effort)
-    return GeminiModel(settings) if settings.gemini_api_key else None
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Score the rules and the agent.")
     parser.add_argument("split", choices=["practice", "locked"])
@@ -147,16 +139,12 @@ def main() -> None:
     parser.add_argument(
         "--fresh", action="store_true", help="forget the cases that are done already"
     )
-    parser.add_argument(
-        "--claude-code",
-        choices=list(PRICES),
-        help="ask this Claude model through Claude Code, on your own subscription",
-    )
+    add_mode(parser)
     options = parser.parse_args()
     settings = Settings()
     model = chosen_model(settings, options.claude_code)
     if model is None:
-        parser.error("set GEMINI_API_KEY first, or use --claude-code")
+        parser.error(HOW)
     prefix = "scores-claude-code" if options.claude_code else "scores"
     try:
         path = report_path(options.split, options.release, prefix=prefix)
@@ -169,7 +157,14 @@ def main() -> None:
     if options.fresh:
         progress.clear()
     try:
-        results = score_split(options.split, model, settings, effort, progress=progress)
+        results = score_split(
+            options.split,
+            model,
+            settings,
+            effort,
+            workers=workers_for(options.claude_code),
+            progress=progress,
+        )
     except UnfinishedError as error:
         sys.exit(str(error))
     if not results.rows:

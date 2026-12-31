@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 from shortstop.answers import refuse_locked, right_causes
 from shortstop.causes import RIGHT_ACTION, Cause
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.investigator import (
     Investigation,
     OutOfQuotaError,
@@ -29,6 +28,7 @@ from shortstop.models import (
     InvestigationRecord,
     InvestigationStep,
 )
+from shortstop.modes import HOW, add_mode, chosen_model
 from shortstop.money import in_rupees
 from shortstop.rules import explain
 from shortstop.tools import RESULT_TYPES, Toolbox, open_toolbox
@@ -195,11 +195,12 @@ def main() -> None:
     parser.add_argument(
         "--practice", type=int, default=0, help="investigate this many practice cases"
     )
+    add_mode(parser)
     options = parser.parse_args()
     settings = Settings()
-    if settings.gemini_api_key is None:
-        parser.error("set GEMINI_API_KEY first")
-    model = GeminiModel(settings)
+    model = chosen_model(settings, options.claude_code)
+    if model is None:
+        parser.error(HOW)
     engine = create_engine(settings.database_url)
     right = 0
     with open_toolbox(settings) as tools, Session(engine) as owner:
