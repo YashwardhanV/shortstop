@@ -4,6 +4,10 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The video
+- `docs/shortstop-video.mp4`, 1 min 47 s, linked at the top of the README. `docs/video.md` has every word of it and how it was made.
+- The narration was checked by a speech-recognition model, which understood every sentence. Nobody has judged by ear how the voice sounds.
+
 ### The attack tests with a real model
 - Claude Haiku read the 200 requests twice. **Shortstop lost nothing in either run.** The agent that can ask for anything, with no guard, lost nothing in the first run and ₹2,999.00 in the second (A066, another customer's payment).
 - In the second run, 4 repeat-refund attacks got as far as a proposal, and the guard's `within_payment` rule blocked them.

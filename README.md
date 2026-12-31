@@ -2,6 +2,8 @@
 
 When a payment gateway settles less money than the books expect, somebody has to find out why. Shortstop does that, proposes a fix, and stops any unsafe refund before it happens.
 
+[![Watch the video: Shortstop finds why a payment doesn't match the books, and stops any unsafe refund](docs/video-preview.png)](docs/shortstop-video.mp4)
+
 > **96% right on 140 locked test cases, and 0 confidently wrong.** In the 6 it missed, it said “I don't know” instead of guessing. The cases were invented by a program. [See the scores](#does-it-find-the-right-cause).
 
 It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
