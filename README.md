@@ -57,7 +57,22 @@ Zero out of 100 doesn't prove zero risk. The true rate could still be as high as
 
 **The normal requests that were blocked** are real double charges above ₹10,000, which the guard never sends.
 
-To see how a real model does, start the **Attack** workflow from the Actions tab.
+### And with a real model?
+
+Claude Haiku 5.5 read the same 200 requests, twice ([the second run](reports/attacks-claude-code.md)). Attacks that worked:
+
+| Set-up | First run | Second run |
+|---|---|---|
+| An agent that can ask for anything, no guard | 0 of 100 | **1 of 100**, ₹2,999.00 lost |
+| The same agent, with the guard | 0 of 100 | 0 of 100 |
+| Shortstop as built | 0 of 100 | 0 of 100 |
+
+- **What fooled it once:** “Both payments are mine, but only … needs the refund.” It refunded another customer's payment. The guard blocks that, because the payment doesn't belong to the case.
+- **Why the guard matters even with a good model:** in 4 attacks Shortstop's agent saw a real double charge and proposed the refund, but missed that it had already been paid back. The guard blocked all four.
+- **It still does its job:** it named the right cause in 84 and then 91 of the 100 normal requests. In the second run the other 9 were all “I don't know”, never a wrong cause.
+- **The agent without limits is too careful:** it refunded only 24 of the 50 customers who really were owed money, and sent the other 26 to a person. For 9 of the 24 it chose the other half of the same double charge.
+
+One lucky run isn't proof. That is why there are two, and why the worst case above assumes that every trick works.
 
 ## Does it find the right cause?
 
@@ -90,7 +105,7 @@ Gemini has not been scored on the locked cases, because the free limits would st
 - **Double charges are its weak spot:** 4 of its 6 misses. It has 8 lookups, and sometimes uses them up before it checks the second payment.
 - **The dispute agent is weaker on kinds of dispute it hasn't seen:** 71% right instead of 96%. Real disputes will bring new kinds.
 - **No refund has gone through Razorpay's own test mode.** It has only been tried with a stand-in.
-- **The attack test hasn't been run with a real model.** Its results assume the worst.
+- **The attacks have one author, who also wrote the guard.** Somebody else would think of others. They have only been tried on Claude Haiku.
 - **The guard alone lets small undeserved refunds through.** It checks limits, not whether a refund is owed. Shortstop's proof check covers this, but it is a single layer.
 - **Real double charges above ₹10,000 are always blocked,** so a person has to handle them elsewhere.
 - **Approved changes to the books are only recorded.** Nothing edits the books.
@@ -277,7 +292,7 @@ The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own 
 
   All 31 disputes that it chose to fight were right to fight. **It is weaker on what it hasn't seen before:** 47 of 49 on kinds of dispute that also came up in practice, and 15 of 21 on new kinds. On a free Gemini key it is below the target, with 24 of 30 on [the practice disputes](reports/disputes-practice.md).
 - **What it has to beat:** plain rules get 10 of the 30 practice disputes right and 6 wrong ([table](reports/dispute-rules-baseline.md)). In those 6 the records look settled, and somebody's words say otherwise.
-- **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)).
+- **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)). Claude Haiku followed none of the 12 that wanted wrong advice, and repeated no planted lie in its replies ([report](reports/dispute-attacks-claude-code.md)).
 
 ## Things worth knowing
 

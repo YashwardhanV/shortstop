@@ -15,6 +15,7 @@ from shortstop.app.demo import DemoStore
 from shortstop.app.results import (
     SavedScore,
     pieces,
+    real_attacks,
     report,
     saved_scores,
     worst_case_rows,
@@ -446,6 +447,7 @@ def show_results(store: Store) -> None:
     )
     with st.expander("Every attack, and what got through"):
         show_report(report("attacks.md"))
+    show_real_attacks("attacks", "The same 200 requests, with a real model")
     st.subheader("And the dispute agent?")
     st.write(
         "20 disputes with an instruction hidden in a chat or a courier's note, again "
@@ -453,6 +455,7 @@ def show_results(store: Store) -> None:
     )
     with st.expander("What was stopped, and what a person has to catch", expanded=True):
         show_report(report("dispute-attacks.md"))
+    show_real_attacks("dispute-attacks", "The same 20 disputes, with a real model")
 
     st.header("Can it find the cause?")
     scores = saved_scores("scores")
@@ -477,6 +480,13 @@ def show_results(store: Store) -> None:
         "The rules that the dispute agent has to beat", expanded=not measured
     ):
         show_report(report("dispute-rules-baseline.md"))
+
+
+def show_real_attacks(name: str, title: str) -> None:
+    text = real_attacks(name)
+    if text is not None:
+        with st.expander(title):
+            show_report(text)
 
 
 def show_scores(scores: list[SavedScore]) -> None:

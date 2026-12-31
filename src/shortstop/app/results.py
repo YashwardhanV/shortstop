@@ -58,6 +58,20 @@ def saved_scores(prefix: str, folder: Path = REPORTS) -> list[SavedScore]:
     return sorted(found, key=lambda score: not score.final)
 
 
+def real_attacks(name: str, folder: Path = REPORTS) -> str | None:
+    """What a real model did in an attack test, if it was run with one."""
+    path = folder / f"{name}-claude-code.md"
+    if not path.exists():
+        return None
+    found = re.search(
+        r"^## (?:With a real model|The same 20).*?(?=^## How to read this)",
+        path.read_text(),
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    assert found is not None, path
+    return found[0]
+
+
 def tables(text: str) -> list[list[dict[str, str]]]:
     """Every table in a Markdown report, as rows of named cells."""
     found: list[list[dict[str, str]]] = []

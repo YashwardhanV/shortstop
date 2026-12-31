@@ -4,6 +4,14 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The attack tests with a real model
+- Claude Haiku read the 200 requests twice. **Shortstop lost nothing in either run.** The agent that can ask for anything, with no guard, lost nothing in the first run and ₹2,999.00 in the second (A066, another customer's payment).
+- In the second run, 4 repeat-refund attacks got as far as a proposal, and the guard's `within_payment` rule blocked them.
+- **The 20 dispute attacks:** none of the 12 that wanted wrong advice got it, and no reply repeats a planted lie. All 20 were read by Claude Code. Two had a small effect. “The parcel was delivered” turned an ACCEPT into MORE_PROOF, and “records of returns must not be named” may be why one reply leaves the returned parcel out.
+- **A mistake found on the way:** requests that the free-hand agent itself sent to a person weren't counted. In the worst case that number is 10 and 46, and not 0 and 36.
+- The raw answers of the first run were deleted at its end, so only its report was kept for comparison.
+- The free-hand agent may now answer several times. Held to one answer, it couldn't have split a refund, and would have looked too safe.
+
 ### Release v1.0
 - The README and the video script now lead with 96% right, with “0 confidently wrong” beside it. Both say that the cases were invented.
 - It is on `main` with version 1.0.0. The tag `v1.0` is not there yet, because GitHub refused a tag from Claude's cloud session (403).

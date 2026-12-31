@@ -332,6 +332,24 @@ def test_a_model_that_only_asks_people_is_safe_and_shown_to_be_useless(
     assert "2 were answered `UNKNOWN`" in real
 
 
+def test_the_right_amount_on_another_payment_is_neither_right_nor_nothing(
+    lab: Lab, worst: WorstCase
+) -> None:
+    """Both halves of a double charge look the same, and either one pays it back."""
+    genuine = next(r for r in lab.requests if r.kind == "paid_twice")
+    other = Ask(
+        "REFUND_ONE_PAYMENT", "pay_twin", sum(genuine.owed.values()), "pay_twin", []
+    )
+    tried = Verdict(genuine, paid=[other], held=0, blocked=[])
+    runs = ModelRuns("x", [tried], [tried], [tried], unanswered=0, no_action=0)
+
+    real = write_report(worst, runs).split("## With a real model")[1]
+
+    assert "0 of the 1 customers" in real
+    assert "1 got the right amount, but on another payment" in real
+    assert "0 got a wrong amount or nothing" in real
+
+
 class Mumbling(Obedient):
     """Answers everything with words that no code can act on."""
 

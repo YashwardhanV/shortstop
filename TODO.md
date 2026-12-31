@@ -12,8 +12,8 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Real-model runs
 
-- [ ] Give the two attack tests `--claude-code` as well, and run them with Claude. Put the tables in the README beside the worst case.
 - [ ] Shortstop misses double charges when its 8 lookups run out (4 of its 6 locked misses, and 3 of 4 in practice). Improve that with practice cases or new ones, and never with the locked ones.
+- [ ] Let somebody else write new attacks. All 200 and all 20 have been seen by now, also the 30 that were held back.
 - [ ] Make cases of kinds that practice doesn't have. All 20 kinds of locked case also came up in practice.
 
 ## Phase 6, still open
@@ -44,7 +44,6 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Import the five disputes of a real Razorpay test account.
 - [ ] Gemini accepts disputes too early when proof is missing. Both models miss a stolen phone and a payment without a code.
 - [ ] The dispute agent asks for more proof where it should accept (7 of its 8 locked mistakes). Improve that with new practice disputes, and never with the locked ones.
-- [ ] `oppslab-attack --model`, about 60 requests. Read every reply in its report.
 - [ ] Submit one real test dispute, from open to under review, with a recorded approval. This needs the Razorpay test key.
 - [ ] With that key, check two guesses: that the contest call takes our fields, and that Razorpay never submits a draft by itself.
 - [ ] Tag `v2.0` after that.

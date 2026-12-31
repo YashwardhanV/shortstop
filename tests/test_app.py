@@ -14,7 +14,13 @@ from test_approvals import held
 
 from shortstop.app.demo import DEMO_FILE, DemoStore
 from shortstop.app.live import LiveStore
-from shortstop.app.results import numbers, pieces, saved_scores, tables
+from shortstop.app.results import (
+    numbers,
+    pieces,
+    real_attacks,
+    saved_scores,
+    tables,
+)
 from shortstop.app.views import ApprovalView, CaseView, Snapshot, gap, standing
 from shortstop.progress import State
 
@@ -351,3 +357,30 @@ def test_the_saved_reports_can_all_be_titled(prefix: str) -> None:
     assert [score.final for score in shown] == [True, False, False]
     assert any("gemini" in score.title for score in shown)
     assert any("run through Claude Code" in score.title for score in shown)
+
+
+@pytest.mark.parametrize(
+    ("name", "heading"),
+    [
+        ("attacks", "## With a real model"),
+        ("dispute-attacks", "## The same 20, read by `claude-x`"),
+    ],
+)
+def test_only_the_real_models_part_of_an_attack_report_is_shown(
+    tmp_path: Path, name: str, heading: str
+) -> None:
+    (tmp_path / f"{name}-claude-code.md").write_text(
+        f"# Results\n\nThe worst case.\n\n{heading}\n\nWhat it did.\n\n"
+        "### By kind\n\nMore.\n\n## How to read this\n\nNotes.\n"
+    )
+
+    shown = real_attacks(name, tmp_path)
+
+    assert shown is not None
+    assert shown.startswith(heading)
+    assert "What it did." in shown and "More." in shown
+    assert "worst case" not in shown and "Notes." not in shown
+
+
+def test_without_a_run_there_is_no_part_to_show(tmp_path: Path) -> None:
+    assert real_attacks("attacks", tmp_path) is None

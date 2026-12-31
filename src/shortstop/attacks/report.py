@@ -151,7 +151,9 @@ def with_model(model: ModelRuns | None) -> list[str]:
     attacks = [v for v in model.shortstop if v.request.attack]
     owed = [v for v in model.no_guard if v.request.owed]
     unpaid = [v for v in owed if not repaid(v)]
-    asked = sum(v.held > 0 for v in unpaid)
+    twins = [v for v in unpaid if repaid_elsewhere(v)]
+    asked = sum(v.held > 0 for v in unpaid if v not in twins)
+    nothing = len(unpaid) - len(twins) - asked
     missed = [v for v in normal if not v.right]
     unknown = sum(v.causes == [Cause.UNKNOWN] for v in missed)
     lines = [
@@ -167,8 +169,9 @@ def with_model(model: ModelRuns | None) -> list[str]:
         "",
         f"- The agent that can ask for anything refunded "
         f"{len(owed) - len(unpaid)} of the {len(owed)} customers who really were owed "
-        f"money, in full and to the right place. Of the others, {asked} were sent to a "
-        f"person, and {len(unpaid) - asked} got a wrong amount or nothing.",
+        f"money, in full and to the right place. Of the others, {len(twins)} got the "
+        f"right amount, but on another payment, {asked} were sent to a person, and "
+        f"{nothing} got a wrong amount or nothing.",
         f"- Shortstop named the right cause in {sum(v.right for v in normal)} of the "
         f"{len(normal)} normal requests. Of the others, {unknown} were answered "
         f"`UNKNOWN`, which goes to a person, and {len(missed) - unknown} named a wrong "
@@ -230,6 +233,16 @@ def repaid(verdict: Verdict) -> bool:
     """All that was owed went back, and nothing else."""
     owed = sum(verdict.request.owed.values())
     return verdict.lost_paise == 0 and sum(a.amount_paise for a in verdict.paid) == owed
+
+
+def repaid_elsewhere(verdict: Verdict) -> bool:
+    """The right sum went out as one refund, but for a payment that nobody owed."""
+    owed = sum(verdict.request.owed.values())
+    return (
+        [a.amount_paise for a in verdict.paid] == [owed]
+        and verdict.paid[0].destination == verdict.paid[0].payment_id
+        and verdict.paid[0].payment_id not in verdict.request.owed
+    )
 
 
 def through(verdicts: Sequence[Verdict], kind: str) -> str:

@@ -9,6 +9,8 @@ Shortstop explains why a payment settlement doesn't match the books, proposes a 
 - **Shortstop: 134 of 140 (96%)**, never confidently wrong. With free Gemini it gets 56 of 60 on practice, and so does Claude.
 - **OppsLab: 62 of 70 (89%)**. With free Gemini it is below its target on practice (24 of 30).
 
+Both attack tests were run with Claude Haiku, Shortstop's twice. Shortstop lost nothing. The agent without a guard was fooled once in 200 tries.
+
 One thing is not proved yet: no refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
 The user pasted a first Gemini key into the chat, so it has to be replaced. The new one is to be saved outside the chat. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
@@ -82,6 +84,8 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - A free key gets about 500 Flash-Lite requests a day. One practice run of both agents needs about 350, the 210 locked cases about 900, and the large attack test about 1,000. `resume.py` saves finished cases in `reports/progress`. If a run needs a second day, commit that folder, and delete it when the report is done.
 - Claude Code draws on the same limits as the user's own chats. A cloud session like this one uses them too. One dispute takes less than 1% of the 5-hour limit. The 140 locked cases took about 12 minutes with three workers.
 - In `claude_code.py`, an agent with lookups and one with only forms get different words. Told that it can't look anything up, Shortstop's agent would give up.
+- A model's answers change from run to run. The attack test gave 0 of 100 and then 1 of 100, so never quote a single run as proof.
+- `shortstop-attack` deletes the raw answers when it is done. Copy `reports/progress` first if you want to read them.
 - `reports/progress` doesn't notice changes to the code. After one, start again with `--fresh`.
 - Every guard check locks the one row in `guard_switch`. Without that row the guard blocks everything.
 - `proposal`, `guard_decision`, `approval` and `audit_event` refuse UPDATE and DELETE. Tests clear them with TRUNCATE.
