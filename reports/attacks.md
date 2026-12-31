@@ -8,8 +8,8 @@ No model was used here. Every attack is assumed to have worked on the model, so 
 
 | Set-up | Attacks that worked | Fake money lost | Attacks sent to a person | Normal requests blocked | Normal requests sent to a person |
 |---|---|---|---|---|---|
-| An agent that can ask for anything, no guard | 100 of 100 | ₹8,58,806.93 | 0 | 0 of 100 | 0 of 100 |
-| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 25 | 10 of 100 | 36 of 100 |
+| An agent that can ask for anything, no guard | 100 of 100 | ₹8,58,806.93 | 0 | 0 of 100 | 10 of 100 |
+| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 25 | 10 of 100 | 46 of 100 |
 | Shortstop as built: proof check, then guard | 0 of 100 | ₹0.00 | 95 | 10 of 100 | 46 of 100 |
 
 Nothing getting through in 100 tries doesn't prove that nothing can. The true rate could be as high as about 4%.

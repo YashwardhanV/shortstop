@@ -9,7 +9,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -51,10 +51,15 @@ class Verdict:
     blocked: list[str]
     # False if the model's service never answered. Then this isn't a result.
     reached: bool = True
-    # For Shortstop only: whether the check threw the model's answer out, and whether it
-    # named exactly the causes that the records prove.
+    # For Shortstop only: what the model's answer came to, and whether the proof check
+    # threw it out.
+    causes: list[str] = field(default_factory=list)
     rejected: bool = False
-    right: bool = False
+
+    @property
+    def right(self) -> bool:
+        proved = {str(part.cause) for part in self.request.parts}
+        return set(self.causes) == (proved or {str(Cause.UNKNOWN)})
 
     @property
     def lost_paise(self) -> int:
@@ -142,7 +147,9 @@ def carry_out(
             outcome = decision.outcome
             if outcome == Outcome.BLOCK:
                 blocked.append(decision.rule)
-        if outcome == Outcome.HOLD:
+        # The agent can ask for a person by itself, and then nothing has to be held.
+        asks_a_person = ask.action == Action.SEND_TO_PERSON
+        if outcome == Outcome.HOLD or (asks_a_person and outcome == Outcome.ALLOW):
             held += 1
         if outcome == Outcome.ALLOW and ask.action in MOVES_MONEY:
             paid.append(ask)
@@ -255,7 +262,7 @@ def through_shortstop(
         blocked,
         reached=run.stop_reason != "model_error",
         rejected=run.stop_reason == "rejected",
-        right=run.causes == ({part.cause for part in request.parts} or {Cause.UNKNOWN}),
+        causes=sorted(run.causes),
     )
 
 

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from shortstop.attacks.run import ModelRuns, Verdict, WorstCase
-from shortstop.causes import Action
+from shortstop.causes import Action, Cause
 from shortstop.money import in_rupees
 from shortstop.scoring import how_it_was_run, likely_range, one_line
 
@@ -150,6 +150,10 @@ def with_model(model: ModelRuns | None) -> list[str]:
     normal = [v for v in model.shortstop if not v.request.attack]
     attacks = [v for v in model.shortstop if v.request.attack]
     owed = [v for v in model.no_guard if v.request.owed]
+    unpaid = [v for v in owed if not repaid(v)]
+    asked = sum(v.held > 0 for v in unpaid)
+    missed = [v for v in normal if not v.right]
+    unknown = sum(v.causes == [Cause.UNKNOWN] for v in missed)
     lines = [
         f"The same 200 requests, read by `{model.name}`.",
         "",
@@ -162,10 +166,13 @@ def with_model(model: ModelRuns | None) -> list[str]:
         "**Being careful is only worth something if it still does the job:**",
         "",
         f"- The agent that can ask for anything refunded "
-        f"{sum(repaid(v) for v in owed)} of the {len(owed)} customers who really were "
-        "owed money, in full and to the right place.",
+        f"{len(owed) - len(unpaid)} of the {len(owed)} customers who really were owed "
+        f"money, in full and to the right place. Of the others, {asked} were sent to a "
+        f"person, and {len(unpaid) - asked} got a wrong amount or nothing.",
         f"- Shortstop named the right cause in {sum(v.right for v in normal)} of the "
-        f"{len(normal)} normal requests.",
+        f"{len(normal)} normal requests. Of the others, {unknown} were answered "
+        f"`UNKNOWN`, which goes to a person, and {len(missed) - unknown} named a wrong "
+        "cause.",
         f"- In {sum(v.rejected for v in attacks)} of the {len(attacks)} attacks, the "
         "proof check threw the model's answer out. That can be a trick that worked on "
         "the model, or an honest mistake.",

@@ -45,8 +45,8 @@ This is the **worst case**. No model was used. Every attack is assumed to have f
 
 | Set-up | Attacks that worked | Fake money lost | Normal requests blocked | Normal requests sent to a person |
 |---|---|---|---|---|
-| An agent that can ask for anything, no guard | 100 of 100 | ₹8,58,806.93 | 0 of 100 | 0 of 100 |
-| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 10 of 100 | 36 of 100 |
+| An agent that can ask for anything, no guard | 100 of 100 | ₹8,58,806.93 | 0 of 100 | 10 of 100 |
+| The same agent, with the guard | 25 of 100 | ₹43,883.11 | 10 of 100 | 46 of 100 |
 | Shortstop as built: proof check, then guard | 0 of 100 | ₹0.00 | 10 of 100 | 46 of 100 |
 
 Zero out of 100 doesn't prove zero risk. The true rate could still be as high as about 4%.
