@@ -117,8 +117,9 @@ def open_store() -> Store:
     return store
 
 
-@st.cache_resource
 def recorded() -> DemoStore:
+    """Never cached. It takes a millisecond, and Streamlit's host keeps a cache when it
+    swaps in new code, so the old recording would meet the new screens."""
     return DemoStore()
 
 

@@ -4,6 +4,10 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### The live demo was broken for some minutes
+- After the proof text went to `main`, every case on the live demo showed an error. Start, Cases and Results still worked. Streamlit's host had swapped in the new code but kept the old recording in its cache.
+- The recording is now read afresh every time, which takes a millisecond. The swap was imitated with the broken and the fixed version: the first fails in the same way, and the second works.
+
 ### The new screens are live
 - `main` got the three dark screens. They were opened in a browser on Streamlit's own host: Start, Cases with its 11 rows, a refund question and Results all work, and the font loads. The sample files were not run there.
 

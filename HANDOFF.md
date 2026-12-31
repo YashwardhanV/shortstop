@@ -110,6 +110,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - The CSS in `draw.py` relies on class names of Streamlit 1.69. After an update, open the screens in a browser: the tests can't see that something covers a button.
 - A sentence in `proof_text.py` may never say more than its record. What somebody typed stays out of it, and an unknown kind of record gets no sentence of its own.
 - Show times in India. A file with only a date is saved as midnight in India, which is the day before in UTC.
+- Streamlit's host swaps in new code while the app runs, and keeps everything in `st.cache_resource`. Never cache data there whose shape can change. After every push to `main`, open a case on the live demo.
 - A case can have several fixes. Never judge it by the last one.
 - Never send real customers' data with a free key. Google may use it.
 

@@ -129,7 +129,6 @@ def own_store() -> VisitStore | None:
     return None
 
 
-@st.cache_resource
 def example() -> CaseView:
     return next(case for case in DemoStore().cases() if case.id == EXAMPLE)
 

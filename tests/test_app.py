@@ -389,6 +389,28 @@ def test_deciding_later_changes_nothing(demo: AppTest, recording: Snapshot) -> N
     assert demo.session_state["handled"] == {}
 
 
+def test_the_recording_is_read_again_every_time(
+    demo: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Streamlit's host swaps the code in while the app runs, and keeps what is cached.
+
+    A recording in the old shape broke every case on the live demo that way.
+    """
+    demo.session_state["screen"] = "Cases"
+    demo.run()
+    assert demo.pills[0].options[0] == "Approve 11"
+    read = DemoStore.__init__
+
+    def newer(self: DemoStore) -> None:
+        read(self)
+        self.snapshot = self.snapshot.model_copy(update={"waiting": []})
+
+    monkeypatch.setattr(DemoStore, "__init__", newer)
+    demo.run()
+
+    assert demo.pills[0].options[0] == "Approve 0"
+
+
 def test_the_demo_never_loads_what_could_pay() -> None:
     program = (
         "import sys; sys.path.insert(0, 'src');"
