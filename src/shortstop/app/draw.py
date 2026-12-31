@@ -13,70 +13,64 @@ from shortstop.app.worklist import ARRIVED, Piece
 from shortstop.causes import Cause
 from shortstop.money import in_rupees
 
-HATCHED = "repeating-linear-gradient(135deg, #fff 0 6px, #d5d9e8 6px 12px)"
+HATCHED = "repeating-linear-gradient(135deg, #171c26 0 6px, #2c3546 6px 12px)"
+INK = "#0b0e13"
 
 # What each piece is called, its colour, and a text colour that can be read on it.
+# What arrived is a quiet slate, so that the eye goes to what is missing. The others
+# are muted on purpose, because this is a tool for money. They were checked for
+# colour-blind people on the dark background, in this order. Amber is for what can't
+# be undone, and never for a cause.
 KINDS = {
-    ARRIVED: ("Arrived", "#1d2a6b", "#ffffff"),
-    Cause.DISPUTE_DEDUCTED: ("Dispute", "#ff7a4d", "#1b0f08"),
-    Cause.REFUND_NETTED: ("Refund", "#ffc247", "#1b1405"),
-    Cause.FEE_DEDUCTED: ("Fee", "#9db2ff", "#0e1640"),
-    Cause.PAID_TWICE: ("Paid twice", "#2fb8a6", "#04211d"),
-    Cause.SETTLED_LATER: ("Settled later", "#5a68ad", "#ffffff"),
-    Cause.LEDGER_ERROR: ("Mistake in the books", "#cbd0df", "#15182b"),
-    Cause.WRONG_REFERENCE: ("Mistyped payment ID", "#e3b7f0", "#2a0f33"),
-    Cause.UNKNOWN: ("Not explained", HATCHED, "#15182b"),
+    ARRIVED: ("Arrived", "#566785", "#ffffff"),
+    Cause.DISPUTE_DEDUCTED: ("Dispute", "#cc7347", INK),
+    Cause.REFUND_NETTED: ("Refund", "#1fa08f", INK),
+    Cause.FEE_DEDUCTED: ("Fee", "#4f8bdc", INK),
+    Cause.LEDGER_ERROR: ("Mistake in the books", "#ba9031", INK),
+    Cause.PAID_TWICE: ("Paid twice", "#c65d78", INK),
+    Cause.SETTLED_LATER: ("Settled later", "#8f80d8", INK),
+    Cause.WRONG_REFERENCE: ("Mistyped payment ID", "#5f9f48", INK),
+    Cause.UNKNOWN: ("Not explained", HATCHED, "#e8ecf3"),
 }
 
 STYLE = """<style>
-.stMainBlockContainer{max-width:1180px;padding-top:1.6rem;padding-bottom:4rem}
+.stMainBlockContainer{max-width:1120px;padding-top:1.6rem;padding-bottom:4rem}
 .stAppHeader,.stAppToolbar{background:transparent!important;pointer-events:none}
 .stAppHeader button,.stAppHeader a{pointer-events:auto}
-h1{letter-spacing:-.04em!important;line-height:1.02!important;text-wrap:balance}
-h2,h3{letter-spacing:-.02em!important}
+h1{letter-spacing:-.03em!important;line-height:1.08!important;text-wrap:balance}
+h2,h3{letter-spacing:-.015em!important}
+.st-key-top{border-bottom:1px solid #2a3240;padding-bottom:.6rem;margin-bottom:.8rem}
 .st-key-screen button{background:transparent!important;border:0!important;
-  border-radius:0!important;color:#15182b!important;font-weight:600;
+  border-radius:0!important;color:#9aa6b8!important;font-weight:500;
   min-height:44px;padding:0 .2rem;margin-left:1.4rem}
-.st-key-screen button:hover{box-shadow:inset 0 -4px 0 #c9cddd}
-.st-key-screen button[aria-checked=true],
-.st-key-screen button[kind$=Active]{box-shadow:inset 0 -4px 0 #1d2a6b}
-[class*=st-key-row_]{border-top:1px solid #dde1ec;padding-top:.8rem}
-.stButton button{min-height:44px;font-weight:700}
-.wordmark{font-weight:800;font-size:1.35rem;letter-spacing:-.02em}
-.bar{display:flex;gap:3px;height:28px;border-radius:6px;overflow:hidden}
+.st-key-screen button:hover{color:#e8ecf3!important}
+.st-key-screen button[aria-checked=true]{color:#e8ecf3!important;
+  box-shadow:inset 0 -2px 0 #4f8bdc}
+[class*=st-key-row_]{border-top:1px solid #2a3240;padding-top:.8rem}
+.stButton button{min-height:44px;font-weight:600}
+.stButton button[kind=primary]{color:#fff}
+.stButton button[kind=primary]:hover{background:#3565b5;border-color:#3565b5}
+[data-variant=pills][aria-checked=true],
+[data-variant=segmented_control][aria-checked=true]{color:#e8ecf3!important}
+.st-key-ask{background:#171c26;border:1px solid #2a3240;border-radius:12px;
+  padding:1.6rem clamp(1rem,2.6vw,2rem) 1.8rem}
+.st-key-ask h1{padding:.2rem 0 .4rem}
+.wordmark{font-weight:700;font-size:1.25rem;letter-spacing:-.02em}
+.bar{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden}
 .bar span{min-width:4px}
-.bar.big{height:150px;border-radius:12px}
+.bar.big{height:112px;border-radius:10px}
 .bar.big>span{display:flex;flex-direction:column;justify-content:flex-end;
-  padding:.8rem clamp(8px,1.3vw,16px);white-space:nowrap;min-width:max-content;
+  padding:.7rem clamp(8px,1.3vw,16px);white-space:nowrap;min-width:max-content;
   box-sizing:border-box}
-.bar.big small{font-size:1rem;font-weight:600}
-.bar.big b{font-size:clamp(15px,2.2vw,28px);line-height:1.15;letter-spacing:-.02em}
-.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.94rem}
+.bar.big small{font-size:.95rem;font-weight:500}
+.bar.big b{font-size:clamp(15px,1.9vw,24px);line-height:1.2;letter-spacing:-.015em}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.9rem;color:#9aa6b8}
 .legend span{display:inline-flex;align-items:center;gap:8px}
-.legend i{width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1px #15182b22}
-.what b{display:block;line-height:1.3}
-.what span{color:#4a5070}
-.strip{height:6px;border-radius:3px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.what b{display:block;line-height:1.35;font-weight:600}
+.what span{color:#9aa6b8;font-size:.95rem}
+.strip{height:3px;border-radius:2px}
 @media(max-width:640px){.stMainBlockContainer{padding-top:3.4rem}}
-</style>"""
-
-# The whole page turns yellow for what can't be undone.
-QUESTION_STYLE = """<style>
-.stApp{background:#ffd93b}
-h1{font-size:clamp(2.6rem,8.4vw,6.6rem)!important;line-height:.95!important;
-  letter-spacing:-.05em!important}
-.st-key-screen button[aria-checked=true],
-.st-key-screen button[kind$=Active]{box-shadow:inset 0 -4px 0 #17130a}
-.st-key-screen button:hover{box-shadow:inset 0 -4px 0 #17130a55}
-.st-key-proof{background:#fff;border-radius:20px;padding:1.4rem 1.6rem}
-.st-key-ask .stMarkdown p{font-size:1.25rem}
-.stExpander details{background:#fff}
-[class*=st-key-ask] button{min-height:60px;padding:0 1.8rem;border-radius:30px;
-  border:2px solid #17130a;background:transparent;color:#17130a}
-[class*=st-key-ask] button[kind=primary]{background:#17130a;color:#fff}
-[class*=st-key-ask] button p{font-size:1.15rem;font-weight:700}
-[class*=st-key-ask] button[kind=tertiary]{border:0;text-decoration:underline;
-  text-underline-offset:5px}
 </style>"""
 
 

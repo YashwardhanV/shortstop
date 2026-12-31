@@ -12,21 +12,27 @@ gatherUsageStats = false
 showErrorDetails = "none"
 toolbarMode = "viewer"
 
-# Light only, because the bars were chosen on white.
+# Dark only. The colours of the bars were chosen and checked on this background.
 [theme]
-base = "light"
-primaryColor = "#1d2a6b"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5fb"
-textColor = "#15182b"
-borderColor = "#c9cddd"
-linkColor = "#1d2a6b"
-codeBackgroundColor = "#f3f5fb"
+base = "dark"
+primaryColor = "#3f74cc"
+backgroundColor = "#0f131a"
+secondaryBackgroundColor = "#171c26"
+textColor = "#e8ecf3"
+borderColor = "#2a3240"
+linkColor = "#8fbcf5"
+codeBackgroundColor = "#171c26"
+codeTextColor = "#c9d2e0"
+# Warnings, and the label on what can't be undone, share one amber.
+yellowTextColor = "#f0a868"
+yellowBackgroundColor = "#2a2019"
+orangeTextColor = "#f0a868"
+orangeBackgroundColor = "#33261b"
 font = "Figtree, system-ui, sans-serif"
-baseFontSize = 17
-baseRadius = "10px"
-headingFontSizes = ["3.1rem", "1.7rem", "1.4rem", "1.15rem", "1rem", "0.95rem"]
-headingFontWeights = [800, 700, 700, 700, 600, 600]
+baseFontSize = 16
+baseRadius = "8px"
+headingFontSizes = ["2.5rem", "1.5rem", "1.25rem", "1.1rem", "1rem", "0.95rem"]
+headingFontWeights = [700, 600, 600, 600, 600, 600]
 
 [[theme.fontFaces]]
 family = "Figtree"

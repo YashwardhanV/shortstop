@@ -159,7 +159,6 @@ def show_row(item: Item) -> None:
 
 
 def show_question(store: Store, view: ApprovalView, place: str) -> None:
-    st.html(draw.QUESTION_STYLE)
     amount = in_rupees(view.amount_paise)
     question, meaning, yes = {
         Action.REFUND_ONE_PAYMENT: (
@@ -188,17 +187,17 @@ def show_question(store: Store, view: ApprovalView, place: str) -> None:
         else "In the real app it can't be undone. Nothing is sent here."
     )
     with st.container(key="ask"):
-        st.write(place)
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.badge("Can't be undone", icon=":material/lock:", color="orange")
+            st.caption(place, width="content")
         st.title(question)
         st.write(f"{meaning} {ends}")
         # Nobody should be able to send words that they haven't scrolled past.
         if view.words is None:
             decide(store, view, yes, "No", later=True)
-    with st.container(key="proof"):
-        show_what_is_sent(view)
+    show_what_is_sent(view)
     if view.words is not None:
-        with st.container(key="ask_buttons"):
-            decide(store, view, yes, "No", later=True)
+        decide(store, view, yes, "No", later=True)
 
 
 def show_what_is_sent(view: ApprovalView) -> None:

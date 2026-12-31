@@ -1,6 +1,7 @@
 """The three screens, and the promise that the public demo can't touch anything real."""
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -405,6 +406,32 @@ def test_a_bar_is_escaped_and_says_its_amounts() -> None:
     assert 'aria-label="Arrived ₹1.00, Not explained ₹3.00"' in html
     assert "flex:25.000" in html and "flex:75.000" in html
     assert bar_html([]) == ""
+
+
+def brightness(colour: str) -> float:
+    parts = [int(colour[at : at + 2], 16) / 255 for at in (1, 3, 5)]
+    red, green, blue = (
+        part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4
+        for part in parts
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one: str, other: str) -> float:
+    dark, light = sorted([brightness(one), brightness(other)])
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_every_bar_can_be_seen_and_read_on_the_dark_background() -> None:
+    config = tomllib.loads(Path(".streamlit/config.toml").read_text())
+    background = config["theme"]["backgroundColor"]
+
+    for name, fill, ink in KINDS.values():
+        # The hatched one has two colours, and its words have to stand out on both.
+        shades = re.findall(r"#[0-9a-f]{6}", fill)
+        assert all(contrast(ink, shade) >= 4.5 for shade in shades), name
+        if len(shades) == 1:
+            assert contrast(fill, background) >= 3, name
 
 
 def test_every_cause_has_a_colour_of_its_own() -> None:

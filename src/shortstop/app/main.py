@@ -226,8 +226,8 @@ def show_attack_chart() -> None:
         ),
         tooltip=["Set-up", "Attacks that worked", "Out of", "Fake money lost"],
     )
-    bars = base.mark_bar(size=22, cornerRadiusEnd=4, color="#1d2a6b")
-    labels = base.mark_text(align="left", dx=8, fontSize=14, color="#15182b").encode(
+    bars = base.mark_bar(size=22, cornerRadiusEnd=4, color="#4f8bdc")
+    labels = base.mark_text(align="left", dx=8, fontSize=14, color="#e8ecf3").encode(
         text="label:N"
     )
     st.altair_chart((bars + labels).properties(height=150, title="Attacks that worked"))

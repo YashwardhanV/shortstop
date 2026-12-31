@@ -13,7 +13,7 @@ One refund was spread over Cases, Investigation and Approvals, and a visitor had
 | Results | Is it right, and can it be tricked | Results |
 
 - **Bars.** A payment is a bar: what arrived, and a piece for each cause. The pieces always add up to the bar. What nobody has explained is a piece of its own.
-- **One big question.** What can't be undone (a refund, a reply to a bank, an accepted dispute) gets a yellow screen with one question. A reply's exact words come before its buttons.
+- **One big question.** What can't be undone (a refund, a reply to a bank, an accepted dispute) gets one question in a panel of its own, with the label “Can't be undone”. A reply's exact words come before its buttons.
 - **Live mode** has no Start, and a fourth group for what the agent hasn't looked at.
 
 ## Rules it must keep
@@ -28,4 +28,7 @@ One refund was spread over Cases, Investigation and Approvals, and a visitor had
 3. Only new colours on the six screens: cheap, but keeps the real problem.
 
 ## Left out
-The step-by-step replay, because all steps are now in one place. A dark theme, because the bars were chosen on white.
+The step-by-step replay, because all steps are now in one place. A light theme.
+
+## Changed after the user saw it
+The question first had a bright yellow screen, and the rest was white. The user found the yellow unprofessional and asked for a dark theme throughout. What arrived is now a quiet slate, only what is missing has a colour, and amber means “can't be undone”. The colours of the bars were checked for colour-blind people on the dark background.

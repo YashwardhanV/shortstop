@@ -4,6 +4,10 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### A dark theme throughout
+- The user found the yellow question screen unprofessional and asked for dark everywhere. The question is now a calm panel with a small amber label, “Can't be undone”.
+- The bars got new, muted colours, checked for colour-blind people on the dark background. A test keeps every label readable. There is no light theme any more.
+
 ### Three screens instead of six
 - **Start, Cases and Results.** Cases took over Cases, Investigation, Disputes and Approvals: one list for payments and disputes, and a page for each with its proof and its decision. The user chose the look from six drawings.
 - A payment is a bar of what arrived and a piece for each cause, and the pieces always add up. What can't be undone gets one big question on a yellow screen. For a reply to a bank, the buttons come after its words.

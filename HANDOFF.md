@@ -80,7 +80,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - For OppsLab the user chose Claude for the final score. The 70 locked disputes were used for release `v2.0` and must not be used again for it. Don't tune anything to its eight mistakes.
 - Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
 - There is no Razorpay account yet, so Phase 6 uses the fake.
-- The look, chosen from six drawings: bars that show where the money went, and one big yellow question for what can't be undone. The design is in `docs/superpowers/specs/2026-12-31-three-screens-design.md`.
+- The look, chosen from six drawings: bars that show where the money went, and one question in a panel of its own for what can't be undone. **Dark throughout, calm and professional.** The user rejected a bright yellow screen. The design is in `docs/superpowers/specs/2026-12-31-three-screens-design.md`.
 - Lead with the 96% when presenting Shortstop, and mention “0 confidently wrong” with it.
 - Keep building from phase to phase without stopping to ask.
 
