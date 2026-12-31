@@ -27,9 +27,8 @@ from shortstop.attacks.run import (
     worst_case,
 )
 from shortstop.config import Settings
-from shortstop.gemini import OutOfQuotaError
 from shortstop.guard import load_policy
-from shortstop.investigator import Price
+from shortstop.investigator import OutOfQuotaError, Price
 from shortstop.resume import Progress, UnfinishedError
 
 REQUESTS, WORLD = make_requests()

@@ -16,9 +16,10 @@ from sqlalchemy.orm import Session
 from shortstop.answers import refuse_locked, right_causes
 from shortstop.causes import RIGHT_ACTION, Cause
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel, OutOfQuotaError
+from shortstop.gemini import GeminiModel
 from shortstop.investigator import (
     Investigation,
+    OutOfQuotaError,
     Price,
     investigate,
 )

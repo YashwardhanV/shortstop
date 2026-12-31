@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from shortstop.config import Settings
-from shortstop.investigator import Price
+from shortstop.investigator import OutOfQuotaError, Price
 
 TRIES = 3
 # When Google doesn't say how long to wait.
@@ -32,10 +32,6 @@ CUT_OFF = {
     "PROHIBITED_CONTENT": "refusal",
     "SPII": "refusal",
 }
-
-
-class OutOfQuotaError(Exception):
-    """The free requests for today are used up. This says nothing about the agent."""
 
 
 class GeminiModel:

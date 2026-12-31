@@ -50,6 +50,11 @@ SERVICE_ERRORS = (
     ModelTimeoutError,
 )
 
+
+class OutOfQuotaError(Exception):
+    """No more requests are allowed for now. This says nothing about the agent."""
+
+
 LAST_LOOKUP = "That was your last lookup. Call SubmitAnswer now."
 NO_LOOKUPS = "Error: there are no lookups left. Call SubmitAnswer now."
 REMINDER = "That reply had no tool call. Call SubmitAnswer to give your answer."

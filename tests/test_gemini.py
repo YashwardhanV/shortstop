@@ -13,8 +13,13 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import SecretStr
 
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel, OutOfQuotaError
-from shortstop.investigator import TOOL_NAMES, SubmitAnswer, investigate
+from shortstop.gemini import GeminiModel
+from shortstop.investigator import (
+    TOOL_NAMES,
+    OutOfQuotaError,
+    SubmitAnswer,
+    investigate,
+)
 from shortstop.testdata.generator import Dataset
 from shortstop.tools import Toolbox
 

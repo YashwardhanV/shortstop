@@ -159,6 +159,7 @@ def write_report(results: Results) -> str:
         f"Model `{results.model}` at {results.effort} effort, prompt version "
         f"{results.prompt_version}.",
         "",
+        *how_it_was_run(results.model),
         "## Do the agent's targets hold?",
         "",
         "These use only the cases that reach the agent, after the rules have taken "
@@ -186,8 +187,8 @@ def write_report(results: Results) -> str:
         "",
         "## Cost and time",
         "",
-        f"On average {average(rows, 'duration_ms') / 1000:.1f} s per case, without the "
-        "waits that a free key's limits need. At the paid price it would be "
+        f"On average {average(rows, 'duration_ms') / 1000:.1f} s per case, without "
+        "waiting for a free key's limits. At the API's price it would be "
         f"${average(rows, 'cost_microusd') / 1_000_000:.4f} per case and "
         f"${cost / 1_000_000:.2f} for all {len(rows)}.",
         "",
@@ -285,6 +286,19 @@ def why(row: Result) -> str:
 
 def names(causes: frozenset[Cause]) -> str:
     return ", ".join(sorted(causes))
+
+
+def how_it_was_run(model: str) -> list[str]:
+    """What a reader has to know before comparing this report with another one."""
+    if "Claude Code" not in model:
+        return []
+    return [
+        "**Run through Claude Code**, on a personal subscription. Claude had no tools, "
+        "no settings and an empty folder, so it saw only what this report's other "
+        "models see. They answer by calling tools, and Claude wrote the same choices "
+        "as JSON, so the comparison isn't exact.",
+        "",
+    ]
 
 
 def one_line(text: str) -> str:

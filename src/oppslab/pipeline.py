@@ -18,9 +18,9 @@ from oppslab.propose import propose_answer
 from oppslab.tools import DisputeToolbox
 from shortstop.answers import LockedCaseError
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel, OutOfQuotaError
+from shortstop.gemini import GeminiModel
 from shortstop.guard import Outcome, decide
-from shortstop.investigator import Model
+from shortstop.investigator import Model, OutOfQuotaError
 from shortstop.tools import open_toolbox
 
 

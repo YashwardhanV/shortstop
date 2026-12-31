@@ -46,9 +46,9 @@ from oppslab.testdata.recipes import (
 from oppslab.testdata.world import Start, World
 from oppslab.tools import DisputeToolbox
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel, OutOfQuotaError
+from shortstop.gemini import GeminiModel
 from shortstop.guard import Outcome
-from shortstop.investigator import Model, Price
+from shortstop.investigator import Model, OutOfQuotaError, Price
 from shortstop.scoring import one_line
 from shortstop.scratch import settings_at, throwaway_database
 from shortstop.tools import open_toolbox

@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 
 from shortstop.answers import refuse_locked
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel, OutOfQuotaError
+from shortstop.gemini import GeminiModel
 from shortstop.guard import decide
 from shortstop.investigations import save
-from shortstop.investigator import Investigation, Model, investigate
+from shortstop.investigator import Investigation, Model, OutOfQuotaError, investigate
 from shortstop.models import AnswerKey, InvestigationRecord, MismatchCase
 from shortstop.proposals import propose
 from shortstop.rules import explain

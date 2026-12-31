@@ -110,6 +110,18 @@ def test_the_report_shows_the_measures_and_every_failure() -> None:
     assert "1 reply was thrown out" in report
 
 
+def test_a_report_says_when_it_was_run_through_claude_code() -> None:
+    rows = (result(FIGHT, FIGHT),)
+    claude = "claude-haiku-5-5, run through Claude Code"
+
+    through = write_report(DisputeResults(rows, "practice", claude, "1", "1", "medium"))
+    gemini = write_report(results(*rows))
+
+    assert "**Run through Claude Code**" in through
+    assert claude in through
+    assert "Claude Code" not in gemini
+
+
 def test_the_locked_disputes_have_their_own_reports(tmp_path: Path) -> None:
     path = report_path("locked", "v2.0", tmp_path, prefix="disputes")
     assert path.name == "disputes-v2.0.md"

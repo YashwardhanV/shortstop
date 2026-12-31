@@ -58,8 +58,8 @@ def test_no_program_with_a_model_or_a_screen_loads_it(program: str) -> None:
 def model_code_loaded_by(program: str) -> str:
     code = (
         f"import sys, {program};"
-        "print([m for m in ('langchain_google_genai', 'shortstop.gemini')"
-        " if m in sys.modules])"
+        "print([m for m in ('langchain_google_genai', 'shortstop.gemini',"
+        " 'shortstop.claude_code') if m in sys.modules])"
     )
     found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert found.returncode == 0, found.stderr[-500:]

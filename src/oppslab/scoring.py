@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from statistics import mean
 
 from oppslab.rulebook import Choice
-from shortstop.scoring import Share, one_line, yes
+from shortstop.scoring import Share, how_it_was_run, one_line, yes
 
 RIGHT_TARGET = 0.85
 UNFAIR_TARGET = 0.05
@@ -96,6 +96,7 @@ def write_report(results: DisputeResults) -> str:
         f"Model `{results.model}` at {results.effort} effort, prompt version "
         f"{results.prompt_version}, rulebook version {results.rulebook_version}.",
         "",
+        *how_it_was_run(results.model),
         "| Measure | Score | Target | Met |",
         "|---|---|---|---|",
         f"| Right advice | {results.right} | 85% or more "
@@ -119,7 +120,7 @@ def write_report(results: DisputeResults) -> str:
         "## Cost and time",
         "",
         f"On average {mean(row.duration_ms for row in rows) / 1000:.1f} s per dispute, "
-        "without the waits that a free key's limits need. At the paid price it would "
+        "without waiting for a free key's limits. At the API's price it would "
         f"be ${mean(row.cost_microusd for row in rows) / 1_000_000:.4f} per dispute.",
         "",
     ]

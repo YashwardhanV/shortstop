@@ -3,6 +3,7 @@
 A free key has a daily limit, and a scoring run may need more than one day.
 """
 
+import re
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -10,7 +11,7 @@ from threading import Event, Lock
 
 from pydantic import BaseModel, TypeAdapter
 
-from shortstop.gemini import OutOfQuotaError
+from shortstop.investigator import OutOfQuotaError
 
 PROGRESS = Path("reports/progress")
 # So many cases in a row without reaching the model mean that it is down.
@@ -53,7 +54,8 @@ class Progress[R]:
 
 def progress_file(*parts: str) -> Path:
     """Anything that changes a score belongs in the name, so that runs don't mix."""
-    return PROGRESS / f"{'-'.join(parts)}.jsonl"
+    name = re.sub(r"[^\w.]+", "-", "-".join(parts))
+    return PROGRESS / f"{name}.jsonl"
 
 
 def score_all[R](

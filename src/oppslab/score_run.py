@@ -17,11 +17,16 @@ from oppslab.pipeline import save
 from oppslab.rulebook import Choice, load_rulebook
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
 from oppslab.tools import DisputeToolbox
+from shortstop.claude_code import PRICES
 from shortstop.config import Settings
-from shortstop.gemini import GeminiModel
 from shortstop.investigator import Model
 from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
-from shortstop.score_run import WAITS, AlreadyScoredError, report_path
+from shortstop.score_run import (
+    WAITS,
+    AlreadyScoredError,
+    chosen_model,
+    report_path,
+)
 from shortstop.tools import open_toolbox
 
 
@@ -112,15 +117,22 @@ def main() -> None:
     parser.add_argument(
         "--fresh", action="store_true", help="forget the disputes that are done already"
     )
+    parser.add_argument(
+        "--claude-code",
+        choices=list(PRICES),
+        help="ask this Claude model through Claude Code, on your own subscription",
+    )
     options = parser.parse_args()
     settings = Settings()
-    if settings.gemini_api_key is None:
-        parser.error("set GEMINI_API_KEY first")
+    model = chosen_model(settings, options.claude_code)
+    if model is None:
+        parser.error("set GEMINI_API_KEY first, or use --claude-code")
+    prefix = "disputes-claude-code" if options.claude_code else "disputes"
     try:
-        path = report_path(options.split, options.release, prefix="disputes")
+        path = report_path(options.split, options.release, prefix=prefix)
     except (AlreadyScoredError, ValueError) as error:
         parser.error(str(error))
-    model, effort = GeminiModel(settings), settings.agent_effort
+    effort = settings.agent_effort
     versions = f"prompt{PROMPT_VERSION}", f"rules{load_rulebook().version}"
     progress = Progress(
         progress_file(path.stem, model.name, effort, *versions), DisputeResult

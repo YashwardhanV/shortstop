@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from oppslab.rulebook import Choice
 from oppslab.scoring import DisputeResult
 from shortstop.causes import Cause
-from shortstop.gemini import OutOfQuotaError
+from shortstop.investigator import OutOfQuotaError
 from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.scoring import Attempt, Result
 
@@ -124,7 +124,9 @@ def test_runs_with_other_settings_never_mix() -> None:
     one = progress_file("scores-practice", "gemini-3.5-flash-lite", "medium", "prompt3")
     two = progress_file("scores-practice", "gemini-3.5-flash-lite", "high", "prompt3")
 
+    claude = progress_file("scores-practice", "haiku, run through Claude Code", "low")
     assert one != two
+    assert claude.name == "scores-practice-haiku-run-through-Claude-Code-low.jsonl"
     assert one.name == "scores-practice-gemini-3.5-flash-lite-medium-prompt3.jsonl"
 
 
