@@ -4,6 +4,10 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Release v1.0
+- The README and the video script now lead with 96% right, with “0 confidently wrong” beside it. Both say that the cases were invented.
+- Tagged `v1.0` on `main`.
+
 ### Shortstop's final score: 134 of 140, all targets met
 - 140 locked cases, run once as release `v1.0` with Claude Haiku 5.5 through Claude Code, from commit `b9e3bb3`. Nothing was changed during the run.
 - On the 102 cases that the rules leave: 96 right, 0 confidently wrong, and all 18 that can't be explained were answered `UNKNOWN`.

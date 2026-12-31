@@ -2,6 +2,8 @@
 
 When a payment gateway settles less money than the books expect, somebody has to find out why. Shortstop does that, proposes a fix, and stops any unsafe refund before it happens.
 
+> **96% right on 140 locked test cases, and 0 confidently wrong.** In the 6 it missed, it said “I don't know” instead of guessing. The cases were invented by a program. [See the scores](#does-it-find-the-right-cause).
+
 It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/Balance-Trail).
 
 **An example.** The books say ₹1,000.00, but only ₹676.40 arrived. Shortstop finds a ₹23.60 fee and an earlier ₹300.00 refund, checks that they add up to the missing ₹323.60, and proposes recording both. No money has to move. If the customer had been charged twice, it would propose a refund, and a person would have to approve it.
@@ -12,7 +14,7 @@ It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/B
 flowchart TD
     A[A mismatch from BalanceTrail] --> B{Can three plain rules explain it?}
     B -- Yes --> E[Exact action, written by code]
-    B -- No --> C[Gemini Flash-Lite looks up records and names the cause]
+    B -- No --> C[The model looks up records and names the cause]
     C --> D{Do the records prove it?<br>Checked by code}
     D -- No --> U[Unknown: a person looks]
     D -- Yes --> E
@@ -59,15 +61,17 @@ To see how a real model does, start the **Attack** workflow from the Actions tab
 
 ## Does it find the right cause?
 
-Yes. This is the final score, on 140 locked cases that were never used while building it. It was run once, with Claude Haiku 5.5 through Claude Code ([the full report](reports/scores-claude-code-v1.0.md)):
+**It gets 96% right: 134 of 140, and 0 confidently wrong.** This is the final score, on locked cases that were never used while building it. It was run once, with Claude Haiku 5.5 through Claude Code ([the full report](reports/scores-claude-code-v1.0.md)):
 
-| Measure, on the 102 cases that the rules leave | Score | Target |
+Three plain rules without AI solve 38 of the 140 cases. The targets are about the other 102, which reach the agent:
+
+| Measure | Score | Target |
 |---|---|---|
 | Right cause | **96 of 102 (94%)**, likely 88% to 97% | 85% or more |
 | Confident but wrong | 0 of 102, likely 0% to 4% | 3% or less |
 | Says `UNKNOWN` when it should | 18 of 18 | 80% or more |
 
-Together with three plain rules without AI it is **134 of 140**. In the 6 it missed, it named no cause, so a person would have looked.
+In the 6 it missed, it named no cause, so a person would have looked.
 
 **It also works on a free model.** On the 60 practice cases, free Gemini and Claude do equally well with the same instructions:
 

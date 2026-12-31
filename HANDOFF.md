@@ -17,6 +17,7 @@ The user pasted a first Gemini key into the chat, so it has to be replaced. The 
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
 - `main`: New work goes there only when the user says so. Compare the two branches to see what is waiting.
+- The tag `v1.0`, from 2026-12-31, marks Shortstop's final score.
 - `claude/charming-gauss-vyfmvv`: the branch of the other OppsLab session. Everything on it is in `main`'s history. Don't build on it.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
@@ -70,6 +71,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - For OppsLab the user chose Claude for the final score. The 70 locked disputes were used for release `v2.0` and must not be used again for it. Don't tune anything to its eight mistakes.
 - Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
 - The user has no Razorpay account yet, so Phase 6 uses the fake.
+- Lead with the 96% when presenting Shortstop, and mention “0 confidently wrong” with it.
 - Keep building from phase to phase without stopping to ask.
 
 ## Things that are easy to get wrong

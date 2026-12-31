@@ -36,7 +36,6 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] **User:** put the demo online. On share.streamlit.io choose this repository, `main` and `streamlit_app.py`, then set the app to public. It plays the recording, so it needs no secrets.
 - [ ] **User:** record the two-minute video. The script is in `docs/video-script.md`.
 - [ ] When real runs exist, replace the scripted recording with them.
-- [ ] Tag `v1.0`, once the user has put its final score on `main`.
 
 ## Phases 9 to 11. OppsLab, still open
 
