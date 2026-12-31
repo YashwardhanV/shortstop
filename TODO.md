@@ -4,16 +4,15 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Create a free Gemini key at aistudio.google.com and save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`. Never paste it in the chat. It unlocks the real-model runs below.
+- [ ] Delete the Gemini key that was pasted into the chat, and create a new one at aistudio.google.com. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
+- [ ] Choose the model for OppsLab's final score: free Gemini (80% on practice, below the target) or Claude through the subscription (90%).
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.
 
 ## Real-model runs, once the key is there
 
-- [ ] First ask the key which models it can use and what its daily limit is. Correct the README if the numbers differ.
-- [ ] Score both agents on `practice`, about 350 requests, so within one day. This also covers Phase 3's “solves 10 practice cases”.
-- [ ] Read the failures and fix the prompt or tools. Raise `PROMPT_VERSION` if the prompt changes.
+- [ ] Shortstop's four misses: two double charges and two mistyped references, all answered `UNKNOWN`.
 - [ ] `shortstop-attack --model`, over two or three days. Put its table in the README beside the worst case.
 - [ ] Score `locked` once, for the first release, over two days. Commit its report straight away.
 
@@ -31,7 +30,6 @@ Finished tasks move to `PROGRESS.md`.
 - [ ] Offer the seven read-only tools as an MCP server.
 - [ ] Record runs in Langfuse.
 - [ ] Add a font with Hindi letters, so that records in Hindi can go to the bank as files.
-- [ ] Give the dispute agent one second try when code throws its reply out. The other version did. Worth it if the first real score shows many thrown-out replies.
 - [ ] Search the shop's policies with pgvector. The user's other chat suggested it, but each shop has one short policy today.
 
 ## Phase 8. Release, still open
@@ -45,7 +43,8 @@ Finished tasks move to `PROGRESS.md`.
 
 - [ ] Read NPCI circular OC 240/2026-27. Then correct the two UPI rules it changes, add its new codes, and set `checked_against_original = true`.
 - [ ] Import the five disputes of a real Razorpay test account.
-- [ ] Score the dispute agent on `practice`, fix what it shows, and then score the 70 locked ones once.
+- [ ] Gemini accepts disputes too early when proof is missing. Both models miss a stolen phone and a payment without a code.
+- [ ] Score the 70 locked disputes once.
 - [ ] `oppslab-attack --model`, about 60 requests. Read every reply in its report.
 - [ ] Submit one real test dispute, from open to under review, with a recorded approval. This needs the Razorpay test key.
 - [ ] With that key, check two guesses: that the contest call takes our fields, and that Razorpay never submits a draft by itself.

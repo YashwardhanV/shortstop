@@ -326,29 +326,24 @@ class Script:
         tools: Sequence[Callable[..., Any] | type],
         seconds: float,
     ) -> AIMessage:
-        step = sum(isinstance(message, AIMessage) for message in messages)
-        name, args = [
-            ("CollectProof", {"evidence_ids": self.collected}),
-            (
-                "Recommend",
-                {
-                    "choice": str(self.choice),
-                    "why": self.why,
-                    "evidence_ids": self.collected,
-                    "explained_by": self.explained_by,
-                },
-            ),
-            (
-                "DraftReply",
-                {
-                    "sentences": [
-                        {"text": text, "evidence_ids": ids}
-                        for text, ids in self.sentences
-                    ]
-                },
-            ),
-        ][step]
-        call = {"name": name, "args": args, "id": str(step), "type": "tool_call"}
+        forms: dict[str, dict[str, Any]] = {
+            "CollectProof": {"evidence_ids": self.collected},
+            "Recommend": {
+                "choice": str(self.choice),
+                "why": self.why,
+                "evidence_ids": self.collected,
+                "explained_by": self.explained_by,
+            },
+            "DraftReply": {
+                "sentences": [
+                    {"text": text, "evidence_ids": ids} for text, ids in self.sentences
+                ]
+            },
+        }
+        # The last form that was asked for. After a refusal it says the same again.
+        name = max(forms, key=messages[-1].text.rfind)
+        call_id = str(len(messages))
+        call = {"name": name, "args": forms[name], "id": call_id, "type": "tool_call"}
         return AIMessage(content="", tool_calls=[call])
 
 

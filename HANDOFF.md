@@ -4,12 +4,12 @@ Where things stand on 2026-12-31.
 
 ## In one minute
 
-Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. OppsLab, its second agent, answers payment disputes. **All 11 phases are built.** Two claims are not proved yet:
+Shortstop explains why a payment settlement doesn't match the books, proposes a fix, and stops unsafe refunds. OppsLab, its second agent, answers payment disputes. **All 11 phases are built.** Shortstop meets its three targets on the practice cases with free Gemini (56 of 60). OppsLab gets 24 of 30 with Gemini and 27 of 30 with Claude Haiku, and its target is 85%. Two things are not proved yet:
 
-1. No real model has been run, so there are no scores for either agent.
+1. The locked cases have not been scored, so the final numbers don't exist yet.
 2. No refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
-The user chose a free Gemini key and still has to add it. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
+The user pasted a first Gemini key into the chat, so it has to be replaced. The new one is to be saved outside the chat. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
 
 ## Branches
 
@@ -22,7 +22,7 @@ The user chose a free Gemini key and still has to add it. In a cloud session it 
 
 Two sessions built a dispute agent at the same time. The user chose to combine them, with `src/oppslab/` as the base, and then to delete the other one. Its disputes, rulebook, plain rules and API examples live on in `src/oppslab/`. The rest is in Git at commit `d129d87`, in the folder `oppslab/`.
 
-Two of its ideas were left out: giving the model one second try after a failed check, and playing back a saved review.
+One of its ideas was left out: playing back a saved review.
 
 ## How a case flows
 
@@ -63,7 +63,8 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 
 - Claude writes all of the code, including the parts the plan kept for the user.
 - LangGraph runs the investigator, although the plan said no framework before version 1.
-- The model is Gemini on a free key, since 2026-12-31. Before that it was Claude Haiku 5.5. No Claude run was ever made.
+- The model is Gemini on a free key, since 2026-12-31. Claude can be scored beside it through Claude Code, on the user's own subscription (`--claude-code haiku`).
+- Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
 - The user has no Razorpay account yet, so Phase 6 uses the fake.
 - Keep building from phase to phase without stopping to ask.
 
@@ -73,6 +74,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - BalanceTrail's API returns no item ID. We use the line number or the ledger ID.
 - Gemini signs its thoughts and wants them back unchanged. So the conversation only grows, and the list of tools stays the same during a run.
 - A free key gets about 500 Flash-Lite requests a day. One practice run of both agents needs about 350, the 210 locked cases about 900, and the large attack test about 1,000. `resume.py` saves finished cases in `reports/progress`. If a run needs a second day, commit that folder, and delete it when the report is done.
+- Claude Code draws on the same limits as the user's own chats. A cloud session like this one uses them too. One dispute takes less than 1% of the 5-hour limit.
 - `reports/progress` doesn't notice changes to the code. After one, start again with `--fresh`.
 - Every guard check locks the one row in `guard_switch`. Without that row the guard blocks everything.
 - `proposal`, `guard_decision`, `approval` and `audit_event` refuse UPDATE and DELETE. Tests clear them with TRUNCATE.

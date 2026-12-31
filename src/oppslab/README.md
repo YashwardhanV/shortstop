@@ -4,7 +4,7 @@ A customer asks their bank to take a payment back, and the merchant has to answe
 
 It lives in the same repository as Shortstop, so it uses the same guard, approvals and scoring instead of copies of them.
 
-**Status:** everything is built. **No real model has been run yet**, so there are no scores. **No answer has gone to the real Razorpay**, only to our fake.
+**Status:** everything is built and scored on the 30 practice disputes. **The 70 locked ones have not been scored yet**, and **no answer has gone to the real Razorpay**, only to our fake.
 
 ## The agent
 
@@ -18,7 +18,7 @@ The agent follows a fixed list of steps. The model does three of them, and ordin
 | 4. Advise: fight, accept, or find more proof | Model |
 | 5. Stop advice that goes against the records without good reason | Code |
 | 6. Write the reply, with evidence after every sentence | Model |
-| 7. Throw the reply out if a number, date or ID isn't in the records it cites | Code |
+| 7. Throw the reply out if a number, date or ID isn't in the records it cites, after one second try | Code |
 | 8. Hold the answer until a person has approved it | Code |
 
 - **What people write only counts against their own side.** If the records say the customer is right, only the customer's own words can justify a fight. If they say the shop is right, only the shop's or the courier's words can justify giving up. Anybody can type what helps them.
@@ -76,6 +76,21 @@ The attacks were written with the checks in view, so this shows which tricks are
 | Advice after the deadline | 0 |
 
 To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `GEMINI_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
+
+### The scores so far
+
+The 30 practice disputes, with the same instructions for both models:
+
+| | Right advice, first run | Right advice now | Fought when the customer was right |
+|---|---|---|---|
+| Gemini 3.5 Flash-Lite, free key | 21 of 30 (70%) | 24 of 30 (80%) | 0 of 10 |
+| Claude Haiku 5.5, run through Claude Code | 10 of 30 (33%) | **27 of 30 (90%)** | 0 of 10 |
+
+**The first run mostly measured our mistakes.** Claude listed the dispute itself as evidence, and code threw the whole answer away. Both models gave the right advice and forgot to name the message behind it. So now the model is told what the records alone show, and an answer that fails a check goes back once with the reason.
+
+**What is still wrong:** Gemini accepts too early when proof is missing. Both models miss a stolen phone and a payment without a code, and ask for more proof instead of accepting. That is a mistake, but a safe one.
+
+These disputes were used while improving, so the numbers flatter. Claude writes its choices as JSON because it has no tools, so the comparison isn't exact.
 
 ### What it has to beat
 

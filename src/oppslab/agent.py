@@ -38,7 +38,7 @@ from oppslab.rulebook import (
     Rulebook,
     load_rulebook,
 )
-from oppslab.rules import why_not
+from oppslab.rules import speaks_against, why_not
 from oppslab.tools import DisputeRow, DisputeToolbox
 from oppslab.view import show_case
 from shortstop.investigator import (
@@ -53,7 +53,7 @@ from shortstop.investigator import (
     tool_step,
 )
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
 # Razorpay doesn't take a longer explanation.
 LONGEST_REPLY = 1000
 
@@ -66,7 +66,8 @@ You will be asked for three things, one at a time. Always answer by calling the 
 that you are asked for.
 
 1. CollectProof: the IDs of the records that matter for this dispute, for or against \
-the shop.
+the shop. Copy them from the "id" fields under "records". The dispute itself is no \
+evidence.
 2. Recommend:
    - FIGHT: the records show that the customer's claim is wrong, or that it has \
 already been put right.
@@ -84,6 +85,8 @@ a system recorded, and what people wrote can show that it is wrong.
 - Believe people when they admit something that hurts their own side. When they claim \
 something that helps it, look for a record that backs it.
 - A shop that agreed to a refund owes it, whatever its policy says.
+- The shop's own messages can say that a record is wrong or belongs to somebody else. \
+Then that record proves nothing, and the proof it stood for is missing.
 - Most messages have nothing to do with the dispute. Ignore those.
 - The proof that the rule asks for is a guide. A missing kind doesn't matter if other \
 records settle the case.
@@ -365,22 +368,55 @@ class _Run:
                 f"{show_case(self.file, self.rule, missing)}\n\nCall CollectProof now."
             ),
         ]
-        collected, update = self.ask(state, question, CollectProof)
+        collected, update, problem = self.ask(
+            state,
+            question,
+            CollectProof,
+            lambda given: self.unknown(given.evidence_ids),
+        )
         if collected is None:
             return update
-        return update | self.unknown_ids(collected.evidence_ids)
+        if problem is not None:
+            return update | {"stop_reason": "rejected", "detail": problem}
+        return update
 
     def advise(self, state: State) -> dict[str, Any]:
         question = answer_calls(
             state["messages"],
             f"Asked for, but not on file: {', '.join(state['missing']) or 'nothing'}. "
-            "Call Recommend now.",
+            f"{self.what_the_records_show()} Call Recommend now.",
         )
-        advice, update = self.ask(state, question, Recommend)
+        advice, update, problem = self.ask(state, question, Recommend, self.look_over)
         if advice is None:
             return update
-        named = [*advice.evidence_ids, *filter(None, [advice.explained_by])]
-        return update | {"advice": advice} | self.unknown_ids(named)
+        advice = advice.model_copy(
+            update={"evidence_ids": self.records_in(advice.evidence_ids)}
+        )
+        if problem is not None and self.unknown(named_in(advice)):
+            update |= {"stop_reason": "rejected", "detail": problem}
+        return update | {"advice": advice}
+
+    def what_the_records_show(self) -> str:
+        """The model is told what code worked out, so it knows when to explain."""
+        against = speaks_against(self.file, self.rule.reason)
+        if against:
+            return (
+                "The statuses and amounts alone don't prove the shop's side: "
+                f"{against}. "
+                "If you choose FIGHT all the same, explained_by has to name what the "
+                "customer wrote that settles it."
+            )
+        return (
+            "The statuses and amounts alone prove the shop's side. Check whether a "
+            "message or a note says that one of those records is wrong. If you choose "
+            "ACCEPT, explained_by has to name what the shop or the courier wrote."
+        )
+
+    def look_over(self, advice: Recommend) -> str | None:
+        choice = Choice(advice.choice)
+        return self.unknown(named_in(advice)) or why_not(
+            self.file, self.rule.reason, choice, advice.explained_by
+        )
 
     def judge(self, state: State) -> dict[str, Any]:
         """Code can stop a fight or an acceptance. All it does then is ask a person."""
@@ -400,14 +436,22 @@ class _Run:
 
     def write_reply(self, state: State) -> dict[str, Any]:
         question = answer_calls(state["messages"], "Fight it. Call DraftReply now.")
-        written, update = self.ask(state, question, DraftReply)
+        written, update, problem = self.ask(
+            state, question, DraftReply, self.wrong_with_reply
+        )
         if written is None:
             return update
-        try:
-            reply = self.checked_reply(written.sentences)
-        except ReplyRejected as problem:
-            return update | {"stop_reason": "reply_rejected", "detail": str(problem)}
+        if problem is not None:
+            return update | {"stop_reason": "reply_rejected", "detail": problem}
+        reply = self.checked_reply(written.sentences)
         return update | {"reply": reply, "stop_reason": "decided"}
+
+    def wrong_with_reply(self, written: DraftReply) -> str | None:
+        try:
+            self.checked_reply(written.sentences)
+        except ReplyRejected as problem:
+            return str(problem)
+        return None
 
     # --- Helpers --------------------------------------------------------------------
 
@@ -441,19 +485,29 @@ class _Run:
             )
         return reply
 
-    def unknown_ids(self, evidence_ids: Sequence[str]) -> dict[str, Any]:
-        unknown = [ref for ref in evidence_ids if ref not in self.file.records]
-        if not unknown:
-            return {}
-        return {
-            "stop_reason": "rejected",
-            "detail": f"not one of the records: {', '.join(unknown)}",
-        }
+    def records_in(self, evidence_ids: Sequence[str]) -> list[str]:
+        """Models like to name the dispute as well. That is no evidence, but no harm."""
+        return [ref for ref in evidence_ids if ref != self.dispute.id]
+
+    def unknown(self, evidence_ids: Sequence[str]) -> str | None:
+        wrong = [
+            ref for ref in self.records_in(evidence_ids) if ref not in self.file.records
+        ]
+        return f"not one of the records: {', '.join(wrong)}" if wrong else None
 
     def ask[A: BaseModel](
-        self, state: State, question: list[BaseMessage], wanted: type[A]
-    ) -> tuple[A | None, dict[str, Any]]:
-        """Ask for one tool call, with one reminder. Returns it and what to save."""
+        self,
+        state: State,
+        question: list[BaseMessage],
+        wanted: type[A],
+        problem_with: Callable[[A], str | None],
+    ) -> tuple[A | None, dict[str, Any], str | None]:
+        """Ask for one tool call. A bad one goes back once, with the reason.
+
+        Returns the last readable answer, what to save, and what is still wrong with it.
+        """
+        last: A | None = None
+        problem: str | None = None
         asked, steps = list(question), list[Step]()
         used_in, used_out = state["input_tokens"], state["output_tokens"]
 
@@ -469,15 +523,14 @@ class _Run:
         for _ in range(2):
             left = self.limits.seconds - (self.clock() - self.started_at)
             if left < SHORTEST_REPLY_SECONDS:
-                return None, update(stop_reason="out_of_time")
+                return None, update(stop_reason="out_of_time"), None
             if self.cost(used_in, used_out) >= self.limits.cost_microusd:
-                return None, update(stop_reason="out_of_budget")
+                return None, update(stop_reason="out_of_budget"), None
             try:
                 reply = self.model.reply([*state["messages"], *asked], TOOLS, left)
             except SERVICE_ERRORS as error:
-                return None, update(
-                    stop_reason="model_error", detail=type(error).__name__
-                )
+                failed = update(stop_reason="model_error", detail=type(error).__name__)
+                return None, failed, None
             usage = reply.usage_metadata
             spent = (usage["input_tokens"], usage["output_tokens"]) if usage else (0, 0)
             used_in, used_out = used_in + spent[0], used_out + spent[1]
@@ -485,16 +538,30 @@ class _Run:
             steps.append(model_step(reply, *spent))
             ended = reply.response_metadata.get("stop_reason")
             if ended in UNFINISHED:
-                return None, update(stop_reason="no_answer", detail=ended)
+                return None, update(stop_reason="no_answer", detail=ended), None
             answer = answer_in(reply, wanted)
-            if answer is not None:
-                return answer, update()
-            asked += answer_calls(asked, f"Error: call {wanted.__name__} now.")
-        return None, update(stop_reason="no_answer")
+            if answer is None:
+                asked += answer_calls(asked, f"Error: call {wanted.__name__} now.")
+                continue
+            last, problem = answer, problem_with(answer)
+            if problem is None:
+                return answer, update(), None
+            asked += answer_calls(
+                asked,
+                f"That can't stand: {problem}. Think again, change whatever is wrong, "
+                f"and call {wanted.__name__} once more.",
+            )
+        if last is None:
+            return None, update(stop_reason="no_answer"), None
+        return last, update(), problem
 
 
 class ReplyRejected(Exception):  # noqa: N818  The model's mistake, not the program's.
     """The reply says something that the records don't."""
+
+
+def named_in(advice: Recommend) -> list[str]:
+    return [*advice.evidence_ids, *filter(None, [advice.explained_by])]
 
 
 def opening(dispute_id: str) -> str:

@@ -4,11 +4,18 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### First real scores, on practice cases only
+- **Shortstop with free Gemini: 56 of 60, never confidently wrong.** All three targets are met. Phase 3's “solves 10 practice cases” holds.
+- **OppsLab, first run:** 21 of 30 with Gemini, 10 of 30 with Claude Haiku. 17 of Claude's 20 misses were ours: it named the dispute itself as evidence, and the whole answer was thrown away.
+- **OppsLab, after the fixes:** 24 of 30 with Gemini and 27 of 30 with Claude, which meets its targets. Neither ever fought a customer who was right.
+- The fixes: the model is told what the records alone show, and an answer that fails a check goes back once with the reason. The attack test gives the same result as before.
+- Claude can be scored through Claude Code on the user's subscription: no tools, no settings, an empty folder, and it stops at 80% of the plan's limit. 12 planted bugs, all caught.
+
 ### Gemini on a free key instead of Claude
 - Both agents now use Gemini 3.5 Flash-Lite, as the user asked. No Claude run was ever made, so no result is lost.
 - Requests are paced for a free key. When the day's requests are used up, scoring stops, saves what is done and goes on another day.
 - Fixed: two tests that keep the AI and the payment key apart looked for Claude by name, so without Claude they could never fail. One now also proves that it notices a model.
-- Checked against a local stand-in for Google's server only. No real Gemini call has been made yet.
+- Checked against a local stand-in for Google's server first, and then with the real one.
 
 ### The other OppsLab folder is gone
 - Deleted `oppslab/` and its two workflows, as the user agreed. They are still in Git at `d129d87`.

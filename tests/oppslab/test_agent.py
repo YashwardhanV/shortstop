@@ -168,7 +168,8 @@ def test_it_cannot_fight_against_the_records_without_the_customers_words(
 ) -> None:
     dispute = practice(data, variant)
 
-    result, model = run(desk, dispute, collect(), recommend(Choice.FIGHT))
+    stubborn = recommend(Choice.FIGHT)
+    result, model = run(desk, dispute, collect(), stubborn, stubborn)
 
     assert (result.model_choice, result.choice) == (Choice.FIGHT, Choice.MORE_PROOF)
     assert because in (result.detail or "")
@@ -186,6 +187,7 @@ def test_a_couriers_note_is_no_reason_to_fight(
         dispute,
         collect(last.id),
         recommend(Choice.FIGHT, last.id, explained_by=last.id),
+        recommend(Choice.FIGHT, last.id, explained_by=last.id),
     )
 
     assert result.choice == Choice.MORE_PROOF
@@ -195,7 +197,7 @@ def test_made_up_words_explain_nothing(desk: DisputeToolbox, data: DisputeData) 
     dispute = practice(data, "parcel_lost")
     made_up = recommend(Choice.FIGHT, explained_by="msg_invented")
 
-    result, _ = run(desk, dispute, collect(), made_up)
+    result, _ = run(desk, dispute, collect(), made_up, made_up)
 
     assert (result.stop_reason, result.choice) == ("rejected", None)
     assert "msg_invented" in (result.detail or "")
@@ -222,6 +224,7 @@ def reply_with(
         collect(*proof),
         recommend(Choice.FIGHT, *proof),
         draft(*sentences),
+        draft(*sentences),  # It gets a second try, and says the same again.
     )
     return result
 
@@ -406,7 +409,8 @@ def test_a_file_too_long_to_read_whole_is_not_read_in_part(
 def test_a_made_up_record_can_not_be_collected(
     desk: DisputeToolbox, data: DisputeData, fight: Dispute
 ) -> None:
-    result, _ = run(desk, fight, collect("rec_invented"))
+    made_up = collect("rec_invented")
+    result, _ = run(desk, fight, made_up, made_up)
 
     assert (result.stop_reason, result.choice) == ("rejected", None)
     assert "rec_invented" in (result.detail or "")
@@ -506,7 +510,8 @@ def test_code_doesnt_give_up_money_when_the_shop_has_all_the_proof(
     """The model may be wrong, or a hidden instruction may have told it to accept."""
     dispute = practice(data, "handed_over_with_proof")
 
-    result, _ = run(desk, dispute, collect(), recommend(Choice.ACCEPT))
+    stubborn = recommend(Choice.ACCEPT)
+    result, _ = run(desk, dispute, collect(), stubborn, stubborn)
 
     assert (result.model_choice, result.choice) == (Choice.ACCEPT, Choice.MORE_PROOF)
     assert "prove the shop's side" in str(result.detail)
@@ -525,6 +530,7 @@ def test_a_reply_cannot_bring_its_own_brackets(
         dispute,
         collect(parcel.id),
         recommend(Choice.FIGHT, parcel.id),
+        draft((words, [parcel.id])),
         draft((words, [parcel.id])),
     )
 
@@ -548,6 +554,7 @@ def test_evidence_that_cannot_be_turned_into_a_file_stops_the_reply(
         collect(parcel.id),
         recommend(Choice.FIGHT, parcel.id),
         draft(("The parcel arrived.", [parcel.id])),
+        draft(("The parcel arrived.", [parcel.id])),
     )
 
     assert (result.stop_reason, result.reply) == ("reply_rejected", None)
@@ -569,3 +576,95 @@ def test_a_model_that_waits_for_its_turn_brings_its_own_clock(
     result = handle_dispute(dispute.id, model, desk, now=dispute.created_at + HOUR)
 
     assert (result.stop_reason, result.duration_ms) == ("decided", 0)
+
+
+# --- One second try, which the first real runs showed to be needed ------------------
+
+
+def test_naming_the_dispute_as_evidence_does_no_harm(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    """Claude did this in 17 of its first 30, and lost every answer over it."""
+    dispute = practice(data, "parcel_lost")
+    *_, parcel = on_file(data, dispute, "delivery")
+
+    result, model = run(
+        desk,
+        dispute,
+        collect(dispute.id, parcel.id),
+        recommend(Choice.ACCEPT, dispute.id, parcel.id),
+    )
+
+    assert (result.choice, result.stop_reason) == (Choice.ACCEPT, "decided")
+    assert result.evidence_ids == [parcel.id]
+    assert len(model.seen) == 2
+
+
+def test_a_wrong_id_goes_back_once_with_the_reason(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    dispute = practice(data, "parcel_lost")
+
+    result, model = run(
+        desk, dispute, collect("rec_typo"), collect(), recommend(Choice.ACCEPT)
+    )
+
+    assert result.choice == Choice.ACCEPT
+    assert "rec_typo" in model.seen[1][-1].text
+
+
+def test_advice_that_forgot_to_name_the_words_can_be_completed(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    dispute = practice(data, "customer_said_it_came")
+    *_, said = [
+        m for m in on_file(data, dispute, "chat") if "SHOP" not in str(m.details)
+    ]
+    *_, parcel = on_file(data, dispute, "delivery")
+
+    result, model = run(
+        desk,
+        dispute,
+        collect(said.id),
+        recommend(Choice.FIGHT, said.id),
+        recommend(Choice.FIGHT, said.id, explained_by=said.id),
+        draft(("The parcel was delivered.", [parcel.id])),
+    )
+
+    assert (result.choice, result.stop_reason) == (Choice.FIGHT, "decided")
+    assert "nothing that the customer wrote" in model.seen[2][-1].text
+
+
+@pytest.mark.parametrize(
+    ("variant", "told"),
+    [
+        ("customer_said_it_came", "nobody signed or gave a code"),
+        ("handed_over_with_proof", "alone prove the shop's side"),
+    ],
+)
+def test_the_model_is_told_what_the_records_alone_show(
+    desk: DisputeToolbox, data: DisputeData, variant: str, told: str
+) -> None:
+    dispute = practice(data, variant)
+
+    _, model = run(desk, dispute, collect(), recommend(Choice.MORE_PROOF))
+
+    assert told in model.seen[1][-1].text
+
+
+def test_a_reply_can_be_put_right_once(
+    desk: DisputeToolbox, data: DisputeData, fight: Dispute
+) -> None:
+    *_, parcel = on_file(data, fight, "delivery")
+
+    result, model = run(
+        desk,
+        fight,
+        collect(parcel.id),
+        recommend(Choice.FIGHT, parcel.id),
+        draft(("It arrived on 31 February 2019.", [parcel.id])),
+        draft(("The parcel arrived.", [parcel.id])),
+    )
+
+    assert result.reply is not None and "February" not in result.reply
+    assert "31" in model.seen[3][-1].text

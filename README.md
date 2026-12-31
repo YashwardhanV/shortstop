@@ -59,11 +59,23 @@ To see how a real model does, start the **Attack** workflow from the Actions tab
 
 ## Does it find the right cause?
 
-**Not measured yet.** No real model has been scored, so there is no number to show. What it has to beat is three plain rules with no AI. On the 60 practice cases those got **17 right and 0 wrong, and left 43 for the agent** ([table](reports/rules-baseline.md)).
+Yes, on the 60 practice cases, with Gemini 3.5 Flash-Lite on a free key ([the full report](reports/scores-practice.md)):
+
+| Measure, on the 43 cases that the rules leave | Score | Target |
+|---|---|---|
+| Right cause | 39 of 43 (91%) | 85% or more |
+| Confident but wrong | 0 of 43 | 3% or less |
+| Says `UNKNOWN` when it should | 7 of 7 | 80% or more |
+
+Three plain rules without AI explain 17 of the 60 cases. Together with the agent it is 56 of 60. In the 4 it missed, it said `UNKNOWN`, so a person would have looked.
+
+**The 140 locked cases have not been scored yet.** Practice cases can be used while improving, so only the locked ones give the final number.
 
 ## Known weaknesses
 
-- **No real model has been run,** and no refund has gone through Razorpay's own test mode. Both have only been tried with stand-ins.
+- **Only practice cases have been scored,** 60 here and 30 disputes. With so few, the true rates could be several points lower.
+- **No refund has gone through Razorpay's own test mode.** It has only been tried with a stand-in.
+- **The attack test hasn't been run with a real model.** Its results assume the worst.
 - **The guard alone lets small undeserved refunds through.** It checks limits, not whether a refund is owed. Shortstop's proof check covers this, but it is a single layer.
 - **Real double charges above ₹10,000 are always blocked,** so a person has to handle them elsewhere.
 - **Approved changes to the books are only recorded.** Nothing edits the books.
@@ -141,6 +153,15 @@ The agent asks Gemini 3.5 Flash-Lite what to look up, runs the lookups, and repe
 - **The model never states an amount.** It names causes and cites record IDs. Plain code reads the amounts from those records and checks that they explain the whole difference.
 - **An answer that fails the check becomes `UNKNOWN`.** So does one that cites a record the agent never looked up.
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
+
+### Claude on your own subscription
+
+```bash
+uv run oppslab-score practice --claude-code haiku     # or sonnet, or opus
+uv run shortstop-score practice --claude-code haiku
+```
+
+This starts the Claude Code program on your computer with your own login, once per question. Claude gets no tools, no settings and an empty folder, so it can't look up an answer. It stops when 80% of a plan limit is used. It is meant for scoring your own project. If other people are going to use it, Anthropic asks for an API key instead.
 
 ### The free key
 
@@ -224,8 +245,18 @@ Start the **Score** workflow from the Actions tab. The locked cases need a relea
 
 ## OppsLab
 
-The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No real model has been run on it yet, and no answer has gone to the real Razorpay.
+The dispute agent lives in [`src/oppslab`](src/oppslab/README.md), with its own README. It advises whether to fight or accept a dispute, writes the reply, and sends it once a person has approved the exact words and files. No answer has gone to the real Razorpay.
 
+- **How good is its advice?** On the 30 practice disputes, two models with the same instructions:
+
+  | | Gemini 3.5 Flash-Lite, free key | Claude Haiku 5.5, run through Claude Code | Target |
+  |---|---|---|---|
+  | Right advice | 24 of 30 (80%) | **27 of 30 (90%)** | 85% or more |
+  | Fought when the customer was right | 0 of 10 | 0 of 10 | 5% or less |
+  | Facts without evidence | 0 | 0 | 0 |
+  | Reports | [Gemini](reports/disputes-practice.md) | [Claude](reports/disputes-claude-code-practice.md) | |
+
+  The first run got 21 and 10. Most of what changed was ours, see [its README](src/oppslab/README.md).
 - **What it has to beat:** plain rules get 10 of the 30 practice disputes right and 6 wrong ([table](reports/dispute-rules-baseline.md)). In those 6 the records look settled, and somebody's words say otherwise.
 - **Can it be tricked?** Its own attack test hides an instruction in 20 disputes and assumes that the model follows all of them. **None is sent without a person. Code stops 14, and 6 are left for that person to notice** ([report](reports/dispute-attacks.md)).
 
