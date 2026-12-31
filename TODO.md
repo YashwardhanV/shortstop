@@ -5,6 +5,7 @@ Finished tasks move to `PROGRESS.md`.
 ## Needs the user
 
 - [ ] Delete the Gemini key that was pasted into the chat, at aistudio.google.com. Create a new one only if you want to use the free mode again. Save it in the environment “shortstop” as a network secret: host `generativelanguage.googleapis.com`, header `x-goog-api-key`.
+- [ ] Add the tag `v1.0`: on GitHub, Releases, “Draft a new release”, tag `v1.0`, target `main`, then publish.
 - [ ] Switch the default branch to `main` (Settings → General → Default branch).
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
 - [ ] Get a Razorpay account and an `rzp_test_` key, and make one test payment.

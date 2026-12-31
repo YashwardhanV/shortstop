@@ -6,7 +6,7 @@ Newest first. What is left is in `TODO.md`.
 
 ### Release v1.0
 - The README and the video script now lead with 96% right, with “0 confidently wrong” beside it. Both say that the cases were invented.
-- Tagged `v1.0` on `main`.
+- It is on `main` with version 1.0.0. The tag `v1.0` is not there yet, because GitHub refused a tag from Claude's cloud session (403).
 
 ### Shortstop's final score: 134 of 140, all targets met
 - 140 locked cases, run once as release `v1.0` with Claude Haiku 5.5 through Claude Code, from commit `b9e3bb3`. Nothing was changed during the run.

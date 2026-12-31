@@ -17,7 +17,7 @@ The user pasted a first Gemini key into the chat, so it has to be replaced. The 
 
 - `claude/eloquent-mayer-96zwnp`: the working branch, with everything.
 - `main`: New work goes there only when the user says so. Compare the two branches to see what is waiting.
-- The tag `v1.0`, from 2026-12-31, marks Shortstop's final score.
+- A cloud session can push branches but not tags, so the user adds the tag `v1.0` on GitHub.
 - `claude/charming-gauss-vyfmvv`: the branch of the other OppsLab session. Everything on it is in `main`'s history. Don't build on it.
 - GitHub's default is still the working branch. Claude isn't allowed to change that setting.
 
