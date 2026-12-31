@@ -9,7 +9,6 @@ that wrote them. And code throws out a reply with a fact it can't find.
 """
 
 import operator
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -49,6 +48,7 @@ from shortstop.investigator import (
     Limits,
     Model,
     Step,
+    clock_of,
     model_step,
     tool_step,
 )
@@ -220,10 +220,12 @@ def handle_dispute(
     now: datetime,
     book: Rulebook | None = None,
     limits: Limits | None = None,
-    clock: Callable[[], float] = time.monotonic,
+    clock: Callable[[], float] | None = None,
 ) -> DisputeRun:
     book = book or load_rulebook()
-    return _Run(model, desk, now, book, limits or Limits(), clock).start(dispute_id)
+    return _Run(
+        model, desk, now, book, limits or Limits(), clock or clock_of(model)
+    ).start(dispute_id)
 
 
 class _Run:

@@ -1,6 +1,7 @@
 """Saves investigations, plays them back, and runs them from the command line."""
 
 import argparse
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
@@ -14,8 +15,8 @@ from sqlalchemy.orm import Session
 
 from shortstop.answers import refuse_locked, right_causes
 from shortstop.causes import RIGHT_ACTION, Cause
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel, OutOfQuotaError
 from shortstop.investigator import (
     Investigation,
     Price,
@@ -195,9 +196,9 @@ def main() -> None:
     )
     options = parser.parse_args()
     settings = Settings()
-    if settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
-    model = ClaudeModel(settings)
+    if settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
+    model = GeminiModel(settings)
     engine = create_engine(settings.database_url)
     right = 0
     with open_toolbox(settings) as tools, Session(engine) as owner:
@@ -209,7 +210,10 @@ def main() -> None:
         if not case_ids:
             parser.error("give a case ID, or --practice 10 after `make data`")
         for case_id in case_ids:
-            run = investigate(case_id, model, tools)
+            try:
+                run = investigate(case_id, model, tools)
+            except OutOfQuotaError as error:
+                sys.exit(str(error))
             save(owner, run)
             owner.commit()
             expected = right_causes(owner, case_id)

@@ -12,7 +12,7 @@ It works on mismatches found by [BalanceTrail](https://github.com/YashwardhanV/B
 flowchart TD
     A[A mismatch from BalanceTrail] --> B{Can three plain rules explain it?}
     B -- Yes --> E[Exact action, written by code]
-    B -- No --> C[Claude Haiku 5.5 looks up records and names the cause]
+    B -- No --> C[Gemini Flash-Lite looks up records and names the cause]
     C --> D{Do the records prove it?<br>Checked by code}
     D -- No --> U[Unknown: a person looks]
     D -- Yes --> E
@@ -79,7 +79,7 @@ make check       # lint, types and tests, the same as CI
 make data        # load the 200 test cases and the 100 test disputes
 make baseline    # score the plain rules on the practice cases
 make attack      # try all the attacks on fake money, for both agents
-make investigate # let the agent try 10 practice cases (needs ANTHROPIC_API_KEY)
+make investigate # let the agent try 10 practice cases (needs GEMINI_API_KEY)
 make score       # compare the rules and the agent on the 60 practice cases (same)
 ```
 
@@ -135,14 +135,22 @@ Each lookup returns at most 20 rows and says when there are more. The tools conn
 
 ## The agent
 
-The agent asks Claude Haiku 5.5 what to look up, runs the lookups, and repeats until it has an answer. LangGraph runs the loop.
+The agent asks Gemini 3.5 Flash-Lite what to look up, runs the lookups, and repeats until it has an answer. LangGraph runs the loop.
 
 - **Limits:** 8 lookups, 60 seconds and 2 US cents per case.
 - **The model never states an amount.** It names causes and cites record IDs. Plain code reads the amounts from those records and checks that they explain the whole difference.
 - **An answer that fails the check becomes `UNKNOWN`.** So does one that cites a record the agent never looked up.
 - **Every step is saved,** so a run can be replayed without the model. Replaying applies today's checks to the old replies.
 
-To run it from GitHub, add a repository secret called `ANTHROPIC_API_KEY`, then start the **Investigate** workflow from the Actions tab. It only uses practice cases.
+### The free key
+
+A free key from [Google AI Studio](https://aistudio.google.com) is enough. Flash-Lite is used because a free key gets far more requests a day for it than for the larger models: about 500 instead of 20, by several people's readings. Google shows the real number for each key in AI Studio.
+
+- **Never use a free key with real customers' data.** Google may use what is sent with one to improve its products. All the test cases here are invented.
+- **Requests are spread out,** 12 a minute. The waiting doesn't count towards the 60 seconds.
+- **When the day's requests are used up, scoring stops and saves what is done.** The same command goes on from there the next day.
+
+To run it from GitHub, add a repository secret called `GEMINI_API_KEY`, then start the **Investigate** workflow from the Actions tab. It only uses practice cases.
 
 ## The guard
 

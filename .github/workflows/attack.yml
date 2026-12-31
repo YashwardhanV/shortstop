@@ -1,5 +1,8 @@
-# Runs the 200 attack-test requests and the 20 dispute attacks against the real model. This spends API credit, so
-# it only ever starts by hand. All money in it is fake.
+# Runs the 200 attack-test requests and the 20 dispute attacks against the real model. It
+# only ever starts by hand. All money in it is fake.
+#
+# It needs about 1,000 requests, more than a free key gets in a day. With a free key, run
+# `shortstop-attack --model` on a computer that keeps `reports/progress` instead.
 name: Attack
 
 on: workflow_dispatch
@@ -18,7 +21,7 @@ jobs:
       - run: make db
       - name: Attack
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -o pipefail
           uv run shortstop-attack --model | tee -a "$GITHUB_STEP_SUMMARY"

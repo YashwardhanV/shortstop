@@ -1,5 +1,5 @@
-# Lets the agent try practice cases with the real model. This spends API credit, so it
-# only ever starts by hand.
+# Lets the agent try practice cases with the real model. This uses up a free key's daily
+# requests, so it only ever starts by hand.
 name: Investigate
 
 on:
@@ -24,7 +24,7 @@ jobs:
       - run: make data
       - name: Investigate
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CASES: ${{ inputs.cases }}
         run: |
           set -o pipefail

@@ -552,3 +552,20 @@ def test_evidence_that_cannot_be_turned_into_a_file_stops_the_reply(
 
     assert (result.stop_reason, result.reply) == ("reply_rejected", None)
     assert parcel.id in str(result.detail)
+
+
+def test_a_model_that_waits_for_its_turn_brings_its_own_clock(
+    desk: DisputeToolbox, data: DisputeData
+) -> None:
+    """Otherwise a free key's limits would use up the agent's time."""
+
+    class Waits(ScriptedModel):
+        def clock(self) -> float:
+            return 1_000.0
+
+    dispute = practice(data, "parcel_lost")
+    model = Waits(collect(), recommend(Choice.ACCEPT))
+
+    result = handle_dispute(dispute.id, model, desk, now=dispute.created_at + HOUR)
+
+    assert (result.stop_reason, result.duration_ms) == ("decided", 0)

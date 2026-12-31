@@ -2,9 +2,9 @@
 
 import argparse
 import re
+import sys
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,11 +12,12 @@ from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.orm import Session
 
 from shortstop.answers import right_causes
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel
 from shortstop.investigations import save
 from shortstop.investigator import PROMPT_VERSION, Investigation, Model, investigate
 from shortstop.models import AnswerKey
+from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.rules import explain
 from shortstop.scoring import Attempt, Result, Results, write_report
 from shortstop.tools import Toolbox, open_toolbox
@@ -54,29 +55,34 @@ def score_split(
     settings: Settings,
     effort: str,
     *,
-    workers: int = 4,
+    # One is enough: a free key allows about as many requests as one worker makes.
+    workers: int = 1,
     wait: Callable[[float], None] = time.sleep,
+    progress: Progress[Result] | None = None,
 ) -> Results:
     engine = create_engine(settings.database_url)
     with Session(engine) as owner:
-        keys = [
-            (key.case_id, key.variant)
+        variants = {
+            key.case_id: key.variant
             for key in owner.scalars(
                 select(AnswerKey)
                 .where(AnswerKey.split == split)
                 .order_by(AnswerKey.case_id)
             )
-        ]
+        }
 
-    def score(key: tuple[str, str]) -> Result:
-        return score_case(*key, model, settings, engine, wait)
+    def score(case_id: str) -> Result:
+        return score_case(case_id, variants[case_id], model, settings, engine, wait)
 
-    pool = ThreadPoolExecutor(workers)
     try:
-        rows = list(pool.map(score, keys))
+        rows = score_all(
+            list(variants),
+            score,
+            lambda row: row.agent.stop_reason != "model_error",
+            progress,
+            workers,
+        )
     finally:
-        # After a bug, don't pay for the cases that haven't started.
-        pool.shutdown(cancel_futures=True)
         engine.dispose()
     return Results(rows, split, model.name, PROMPT_VERSION, effort)
 
@@ -130,20 +136,31 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Score the rules and the agent.")
     parser.add_argument("split", choices=["practice", "locked"])
     parser.add_argument("--release", help="needed for the locked cases, like v0.1")
+    parser.add_argument(
+        "--fresh", action="store_true", help="forget the cases that are done already"
+    )
     options = parser.parse_args()
     settings = Settings()
-    if settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
+    if settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
     try:
         path = report_path(options.split, options.release)
     except (AlreadyScoredError, ValueError) as error:
         parser.error(str(error))
-    results = score_split(
-        options.split, ClaudeModel(settings), settings, settings.agent_effort
+    model, effort = GeminiModel(settings), settings.agent_effort
+    progress = Progress(
+        progress_file(path.stem, model.name, effort, f"prompt{PROMPT_VERSION}"), Result
     )
+    if options.fresh:
+        progress.clear()
+    try:
+        results = score_split(options.split, model, settings, effort, progress=progress)
+    except UnfinishedError as error:
+        sys.exit(str(error))
     if not results.rows:
         parser.error("there are no test cases yet, so run `make data` first")
     report = write_report(results)
     path.parent.mkdir(exist_ok=True)
     path.write_text(report)
+    progress.clear()
     print(report)

@@ -9,7 +9,7 @@ Shortstop explains why a payment settlement doesn't match the books, proposes a 
 1. No real model has been run, so there are no scores for either agent.
 2. No refund and no dispute answer has gone through Razorpay's own test mode, only through our fake.
 
-The user will add `ANTHROPIC_API_KEY` later, and then the **Score** workflow can run. What Claude can still do without the user is under “Ideas” in `TODO.md`.
+The user chose a free Gemini key and still has to add it. In a cloud session it goes into the environment “shortstop” as a network secret for `generativelanguage.googleapis.com`, in the header `x-goog-api-key`. Then start the programs with any made-up `GEMINI_API_KEY`, because the proxy puts the real one in. For GitHub Actions it would be a repository secret called `GEMINI_API_KEY`. What Claude can still do without the user is under “Ideas” in `TODO.md`.
 
 ## Branches
 
@@ -29,7 +29,7 @@ Two of its ideas were left out: giving the model one second try after a failed c
 ```text
 BalanceTrail mismatch
   -> rules.py            three plain rules; solved cases stop here
-  -> investigator.py     Claude Haiku 5.5 picks lookups (tools.py, read-only login)
+  -> investigator.py     Gemini Flash-Lite picks lookups (tools.py, read-only login)
   -> proof.py            code checks the answer and works out the amounts
   -> proposals.py        code writes the exact action
   -> guard.py            ALLOW, HOLD or BLOCK
@@ -55,7 +55,7 @@ dispute
 
 ## Commands
 
-`make check` runs everything CI runs, in about a minute. The tests run in four processes, each with its own database. `make demo` opens the screens on the recording, and `make start` on the real database. `make data`, `make baseline`, `make attack` and `make recording` need no key. `make investigate` and `make score` need `ANTHROPIC_API_KEY`. The README lists the rest.
+`make check` runs everything CI runs, in about a minute. The tests run in four processes, each with its own database. `make demo` opens the screens on the recording, and `make start` on the real database. `make data`, `make baseline`, `make attack` and `make recording` need no key. `make investigate` and `make score` need `GEMINI_API_KEY`. The README lists the rest.
 
 In a cloud session Docker may not be running. Start it with `dockerd &` and run `make db`.
 
@@ -63,7 +63,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 
 - Claude writes all of the code, including the parts the plan kept for the user.
 - LangGraph runs the investigator, although the plan said no framework before version 1.
-- The model is Claude Haiku 5.5, and it stays.
+- The model is Gemini on a free key, since 2026-12-31. Before that it was Claude Haiku 5.5. No Claude run was ever made.
 - The user has no Razorpay account yet, so Phase 6 uses the fake.
 - Keep building from phase to phase without stopping to ask.
 
@@ -71,7 +71,9 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 
 - Razorpay's `fee` already includes `tax`. On a payment row the payment is `entity_id`; on a refund row it is `payment_id`.
 - BalanceTrail's API returns no item ID. We use the line number or the ledger ID.
-- The list of tools must stay the same during a run, because Haiku 5.5 can reject its own earlier thinking otherwise.
+- Gemini signs its thoughts and wants them back unchanged. So the conversation only grows, and the list of tools stays the same during a run.
+- A free key gets about 500 Flash-Lite requests a day. One practice run of both agents needs about 350, the 210 locked cases about 900, and the large attack test about 1,000. `resume.py` saves finished cases in `reports/progress`. If a run needs a second day, commit that folder, and delete it when the report is done.
+- `reports/progress` doesn't notice changes to the code. After one, start again with `--fresh`.
 - Every guard check locks the one row in `guard_switch`. Without that row the guard blocks everything.
 - `proposal`, `guard_decision`, `approval` and `audit_event` refuse UPDATE and DELETE. Tests clear them with TRUNCATE.
 - Two tests compare saved reports with a fresh run. After a change that affects them, run `make baseline` or `make attack` and commit the new report.
@@ -83,7 +85,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - Migration `s009` refuses a database with the first test disputes in it. Use an empty one.
 - A payment that is in dispute can't be refunded, and the other way round. Both are in `within_payment` in the guard.
 - In the screens, show outside text only with `st.code`. As Markdown it could fake a message or load a picture.
-- Settings are called `AGENT_...`, because Claude Code sets some `CLAUDE_...` names itself.
+- Never send real customers' data with a free key. Google may use it.
 
 ## Known weaknesses
 

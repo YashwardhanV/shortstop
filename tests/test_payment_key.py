@@ -55,13 +55,26 @@ def test_no_program_with_a_model_or_a_screen_loads_it(program: str) -> None:
     assert found.stdout.strip() == "[]", found.stderr[-500:]
 
 
-@pytest.mark.parametrize("program", ["shortstop.executor", "oppslab.submit"])
-def test_no_program_with_the_key_loads_a_model(program: str) -> None:
+def model_code_loaded_by(program: str) -> str:
     code = (
         f"import sys, {program};"
-        "print([m for m in ('anthropic', 'shortstop.claude') if m in sys.modules])"
+        "print([m for m in ('langchain_google_genai', 'shortstop.gemini')"
+        " if m in sys.modules])"
     )
-
     found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr[-500:]
+    return found.stdout.strip()
 
-    assert found.stdout.strip() == "[]", found.stderr[-500:]
+
+@pytest.mark.parametrize(
+    "program", ["shortstop.executor", "oppslab.submit", "oppslab.importer"]
+)
+def test_no_program_with_the_key_loads_a_model(program: str) -> None:
+    assert model_code_loaded_by(program) == "[]"
+
+
+def test_that_check_would_notice_a_model() -> None:
+    """When the model changed, this looked for the old one's name and always passed."""
+    assert model_code_loaded_by("shortstop.pipeline") == (
+        "['langchain_google_genai', 'shortstop.gemini']"
+    )

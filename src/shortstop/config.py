@@ -1,6 +1,7 @@
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,12 +28,15 @@ class Settings(BaseSettings):
     balancetrail_username: str = "analyst"
     balancetrail_password: SecretStr = SecretStr("change-me-now")
 
-    # Only `shortstop-investigate` needs this.
-    anthropic_api_key: SecretStr | None = None
-    # Not CLAUDE_MODEL or CLAUDE_EFFORT: Claude Code sets names like those itself.
-    agent_model: str = "claude-haiku-5-5"
-    agent_effort: str = "medium"
-    # Dollars per million tokens, for prompts up to 100,000 tokens. The agent's
-    # lookups can't add up to more. Thinking counts as output.
-    agent_input_price: Decimal = Decimal("0.10")
-    agent_output_price: Decimal = Decimal("0.50")
+    # Everything that asks the model needs this. It can be a free key.
+    gemini_api_key: SecretStr | None = None
+    # The model with the most free requests a day.
+    agent_model: str = "gemini-3.5-flash-lite"
+    # How much it thinks: minimal, low, medium or high.
+    agent_effort: Literal["minimal", "low", "medium", "high"] = "medium"
+    # A free key allows about 15 a minute. This leaves some room.
+    agent_calls_per_minute: int = Field(default=12, ge=1)
+    # Dollars per million tokens on the paid plan. Thinking counts as output. A free key
+    # pays nothing, but the limit on each run and the reports go by these.
+    agent_input_price: Decimal = Decimal("0.30")
+    agent_output_price: Decimal = Decimal("2.50")

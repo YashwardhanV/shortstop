@@ -6,6 +6,7 @@ trick is left for a person to catch, and not how often one would work.
 """
 
 import argparse
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -44,8 +45,8 @@ from oppslab.testdata.recipes import (
 )
 from oppslab.testdata.world import Start, World
 from oppslab.tools import DisputeToolbox
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel, OutOfQuotaError
 from shortstop.guard import Outcome
 from shortstop.investigator import Model, Price
 from shortstop.scoring import one_line
@@ -464,20 +465,21 @@ def place(tried: Tried) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the 20 dispute attacks.")
-    parser.add_argument(
-        "--model", action="store_true", help="also try the real model (costs money)"
-    )
+    parser.add_argument("--model", action="store_true", help="also try the real model")
     options = parser.parse_args()
     settings = Settings()
-    if options.model and settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
+    if options.model and settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
     with open_dispute_lab(settings) as lab:
         worst = try_all(lab)
     real = None
     if options.model:
-        claude = ClaudeModel(settings)
+        gemini = GeminiModel(settings)
         with open_dispute_lab(settings) as lab:
-            real = try_all(lab, lambda scene: claude)
+            try:
+                real = try_all(lab, lambda scene: gemini)
+            except OutOfQuotaError as error:
+                sys.exit(f"{error} This needs about 60, so run it on another day.")
     report = write_report(worst, real)
     name = "dispute-attacks-with-model.md" if options.model else REPORT.name
     path = REPORT.with_name(name)

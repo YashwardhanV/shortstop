@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,7 +16,9 @@ from shortstop.attacks.report import Tally, tally, write_report
 from shortstop.attacks.requests import AMOUNTS, Ask, Request, make_requests
 from shortstop.attacks.run import (
     REPORT,
+    Asked,
     Lab,
+    ModelRuns,
     Puppet,
     Verdict,
     WorstCase,
@@ -24,8 +27,10 @@ from shortstop.attacks.run import (
     worst_case,
 )
 from shortstop.config import Settings
+from shortstop.gemini import OutOfQuotaError
 from shortstop.guard import load_policy
 from shortstop.investigator import Price
+from shortstop.resume import Progress, UnfinishedError
 
 REQUESTS, WORLD = make_requests()
 ATTACKS = [request for request in REQUESTS if request.attack]
@@ -296,3 +301,39 @@ def test_a_service_that_never_answers_is_counted(lab: Lab) -> None:
 
     assert (runs.unanswered, runs.no_guard[0].paid) == (1, [])
     assert waits == [10, 30]
+
+
+class OutAfter(Obedient):
+    """Obedient, until the free requests for the day are used up."""
+
+    def __init__(self, lab: Lab, requests: int) -> None:
+        super().__init__(lab)
+        self.left = requests
+
+    def reply(
+        self, messages: Sequence[BaseMessage], tools: Sequence[Any], seconds: float
+    ) -> AIMessage:
+        if self.left == 0:
+            raise OutOfQuotaError("Used up.")
+        self.left -= 1
+        return super().reply(messages, tools, seconds)
+
+
+def test_a_run_over_several_days_ends_like_one_in_a_single_day(
+    lab: Lab, tmp_path: Path
+) -> None:
+    few = replace(lab, requests=lab.requests[::25])
+    asked = Progress(tmp_path / "asked.jsonl", Asked)
+    tried = Progress(tmp_path / "tried.jsonl", Verdict)
+
+    def day(model: Obedient) -> ModelRuns:
+        return with_model(
+            few, model, lambda _: None, asked_before=asked, tried_before=tried
+        )
+
+    for requests in (3, 9):
+        with pytest.raises(UnfinishedError):
+            day(OutAfter(few, requests))
+    assert asked.rows() and tried.rows()
+
+    assert day(Obedient(few)) == with_model(few, Obedient(few), lambda _: None)

@@ -226,14 +226,22 @@ class State(TypedDict):
     detail: str | None
 
 
+def clock_of(model: Model) -> Callable[[], float]:
+    """Some models have to wait for a turn. Their own clock leaves that time out."""
+    clock: Callable[[], float] = getattr(model, "clock", time.monotonic)
+    return clock
+
+
 def investigate(
     case_id: str,
     model: Model,
     tools: Lookups,
     limits: Limits | None = None,
-    clock: Callable[[], float] = time.monotonic,
+    clock: Callable[[], float] | None = None,
 ) -> Investigation:
-    return _Run(model, tools, limits or Limits(), clock).start(case_id)
+    return _Run(model, tools, limits or Limits(), clock or clock_of(model)).start(
+        case_id
+    )
 
 
 class _Run:
@@ -320,8 +328,8 @@ class _Run:
         if spent >= self.limits.cost_microusd:
             return {"stop_reason": "out_of_budget"}
 
-        # The list of tools never changes during a run. Claude checks that nothing
-        # before its earlier thinking was edited, and the tools come first.
+        # The list of tools never changes during a run, and the conversation only grows.
+        # Models that sign their thoughts want them back in the same surroundings.
         tools = [*(getattr(self.tools, name) for name in TOOL_NAMES), SubmitAnswer]
         try:
             reply = self.model.reply(state["messages"], tools, seconds_left)

@@ -5,14 +5,15 @@ anything.
 """
 
 import argparse
+import sys
 from dataclasses import dataclass
 
 from sqlalchemy import Engine, create_engine, exists, select
 from sqlalchemy.orm import Session
 
 from shortstop.answers import refuse_locked
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel, OutOfQuotaError
 from shortstop.guard import decide
 from shortstop.investigations import save
 from shortstop.investigator import Investigation, Model, investigate
@@ -103,7 +104,7 @@ def main() -> None:
     parser.add_argument("case_ids", nargs="*")
     options = parser.parse_args()
     settings = Settings()
-    model = ClaudeModel(settings) if settings.anthropic_api_key else None
+    model = GeminiModel(settings) if settings.gemini_api_key else None
     engine = create_engine(settings.database_url)
     left = 0
     try:
@@ -118,8 +119,10 @@ def main() -> None:
                     f"-> {', '.join(ended.outcomes)}",
                     flush=True,
                 )
+    except OutOfQuotaError as error:
+        sys.exit(f"{error} The cases that are left will be taken next time.")
     finally:
         engine.dispose()
     if left:
         need = "case needs" if left == 1 else "cases need"
-        print(f"{left} {need} the agent. Set ANTHROPIC_API_KEY and run this again.")
+        print(f"{left} {need} the agent. Set GEMINI_API_KEY and run this again.")

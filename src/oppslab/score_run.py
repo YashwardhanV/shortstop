@@ -1,9 +1,9 @@
 """Runs the dispute agent on every dispute of a split, then saves the report."""
 
 import argparse
+import sys
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 
@@ -17,9 +17,10 @@ from oppslab.pipeline import save
 from oppslab.rulebook import Choice, load_rulebook
 from oppslab.scoring import DisputeResult, DisputeResults, write_report
 from oppslab.tools import DisputeToolbox
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel
 from shortstop.investigator import Model
+from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.score_run import WAITS, AlreadyScoredError, report_path
 from shortstop.tools import open_toolbox
 
@@ -30,8 +31,9 @@ def score_disputes(
     settings: Settings,
     effort: str,
     *,
-    workers: int = 4,
+    workers: int = 1,
     wait: Callable[[float], None] = time.sleep,
+    progress: Progress[DisputeResult] | None = None,
 ) -> DisputeResults:
     engine = create_engine(settings.database_url)
     with Session(engine) as owner:
@@ -44,12 +46,11 @@ def score_disputes(
     def score(dispute_id: str) -> DisputeResult:
         return score_dispute(dispute_id, model, settings, engine, wait)
 
-    pool = ThreadPoolExecutor(workers)
     try:
-        rows = list(pool.map(score, ids))
+        rows = score_all(
+            ids, score, lambda row: row.stop_reason != "model_error", progress, workers
+        )
     finally:
-        # After a bug, don't pay for the disputes that haven't started.
-        pool.shutdown(cancel_futures=True)
         engine.dispose()
     return DisputeResults(
         rows, split, model.name, PROMPT_VERSION, load_rulebook().version, effort
@@ -108,20 +109,34 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Score the dispute agent.")
     parser.add_argument("split", choices=["practice", "locked"])
     parser.add_argument("--release", help="needed for the locked ones, like v2.0")
+    parser.add_argument(
+        "--fresh", action="store_true", help="forget the disputes that are done already"
+    )
     options = parser.parse_args()
     settings = Settings()
-    if settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
+    if settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
     try:
         path = report_path(options.split, options.release, prefix="disputes")
     except (AlreadyScoredError, ValueError) as error:
         parser.error(str(error))
-    results = score_disputes(
-        options.split, ClaudeModel(settings), settings, settings.agent_effort
+    model, effort = GeminiModel(settings), settings.agent_effort
+    versions = f"prompt{PROMPT_VERSION}", f"rules{load_rulebook().version}"
+    progress = Progress(
+        progress_file(path.stem, model.name, effort, *versions), DisputeResult
     )
+    if options.fresh:
+        progress.clear()
+    try:
+        results = score_disputes(
+            options.split, model, settings, effort, progress=progress
+        )
+    except UnfinishedError as error:
+        sys.exit(str(error))
     if not results.rows:
         parser.error("there are no disputes yet, so run `make data` first")
     report = write_report(results)
     path.parent.mkdir(exist_ok=True)
     path.write_text(report)
+    progress.clear()
     print(report)

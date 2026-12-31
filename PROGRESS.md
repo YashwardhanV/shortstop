@@ -4,6 +4,12 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Gemini on a free key instead of Claude
+- Both agents now use Gemini 3.5 Flash-Lite, as the user asked. No Claude run was ever made, so no result is lost.
+- Requests are paced for a free key. When the day's requests are used up, scoring stops, saves what is done and goes on another day.
+- Fixed: two tests that keep the AI and the payment key apart looked for Claude by name, so without Claude they could never fail. One now also proves that it notices a model.
+- Checked against a local stand-in for Google's server only. No real Gemini call has been made yet.
+
 ### The other OppsLab folder is gone
 - Deleted `oppslab/` and its two workflows, as the user agreed. They are still in Git at `d129d87`.
 - The combined version is on `main`.

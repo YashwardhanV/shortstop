@@ -199,8 +199,8 @@ def test_the_demo_never_loads_what_could_spend_or_pay() -> None:
         "from streamlit.testing.v1 import AppTest;"
         "app = AppTest.from_file('streamlit_app.py', default_timeout=20).run();"
         "assert not app.exception;"
-        "print({'shortstop.razorpay', 'shortstop.executor', 'shortstop.claude',"
-        " 'shortstop.app.live', 'anthropic'} & set(sys.modules))"
+        "print({'shortstop.razorpay', 'shortstop.executor', 'shortstop.gemini',"
+        " 'shortstop.app.live', 'langchain_google_genai'} & set(sys.modules))"
     )
 
     found = subprocess.run([sys.executable, "-c", program], capture_output=True)

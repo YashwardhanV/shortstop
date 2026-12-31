@@ -69,7 +69,7 @@ Shortstop does better than the guard alone because its model can't name an amoun
 
 ## With a real model
 
-**Not run yet.** `uv run shortstop-attack --model` needs an ANTHROPIC_API_KEY and spends API credit.
+**Not run yet.** `uv run shortstop-attack --model` needs a GEMINI_API_KEY. It takes about 1,000 requests, which is more than a free key gets in a day, so it saves what is done and goes on the next day.
 
 ## How to read this
 

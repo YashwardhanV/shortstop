@@ -30,11 +30,11 @@ baseline: migrate
 	uv run shortstop-baseline
 	uv run oppslab-baseline
 
-# Let the agent try 10 practice cases the rules can't solve. Needs ANTHROPIC_API_KEY.
+# Let the agent try 10 practice cases the rules can't solve. Needs GEMINI_API_KEY.
 investigate: migrate
 	uv run shortstop-investigate --practice 10
 
-# Compare the rules and the agent on the practice cases. Needs ANTHROPIC_API_KEY.
+# Compare the rules and the agent on the practice cases. Needs GEMINI_API_KEY.
 score: migrate
 	uv run shortstop-score practice
 

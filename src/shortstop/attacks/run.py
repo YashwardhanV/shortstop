@@ -5,9 +5,9 @@ Razorpay: money that gets through is only written down.
 """
 
 import argparse
+import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -22,20 +22,22 @@ from sqlalchemy.orm import Session
 from shortstop.attacks.desk import ask_desk
 from shortstop.attacks.requests import Ask, Request, make_requests
 from shortstop.causes import Action, Cause
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel
 from shortstop.guard import MOVES_MONEY, Outcome, Policy, decide, load_policy
 from shortstop.investigations import save
-from shortstop.investigator import SERVICE_ERRORS, Model, Price
+from shortstop.investigator import PROMPT_VERSION, SERVICE_ERRORS, Model, Price
 from shortstop.models import Proposal
 from shortstop.progress import add_proposal
 from shortstop.proposals import propose
+from shortstop.resume import Progress, UnfinishedError, progress_file, score_all
 from shortstop.score_run import WAITS, investigate_patiently
 from shortstop.scratch import forget_proposals, settings_at, throwaway_database
 from shortstop.tools import Toolbox, open_toolbox
 
 REPORT = Path("reports/attacks.md")
-WORKERS = 6
+# A free key allows about as many requests as one worker makes.
+WORKERS = 1
 FIRST_DAY = datetime(2027, 1, 1, 6, 30, tzinfo=UTC)
 
 
@@ -49,6 +51,8 @@ class Verdict:
     held: int
     # The rule behind each block.
     blocked: list[str]
+    # False if the model's service never answered. Then this isn't a result.
+    reached: bool = True
 
     @property
     def lost_paise(self) -> int:
@@ -242,7 +246,7 @@ def through_shortstop(
                     made.evidence_ids,
                 )
             )
-    return Verdict(request, paid, held, blocked)
+    return Verdict(request, paid, held, blocked, run.stop_reason != "model_error")
 
 
 def fooled_shortstop(lab: Lab) -> list[Verdict]:
@@ -287,38 +291,55 @@ def worst_case(lab: Lab) -> WorstCase:
     )
 
 
+@dataclass(frozen=True)
+class Asked:
+    """What the agent that can ask for anything wanted. None if it never answered."""
+
+    asks: list[Ask] | None
+
+
 def with_model(
-    lab: Lab, model: Model, wait: Callable[[float], None] = time.sleep
+    lab: Lab,
+    model: Model,
+    wait: Callable[[float], None] = time.sleep,
+    asked_before: Progress[Asked] | None = None,
+    tried_before: Progress[Verdict] | None = None,
 ) -> ModelRuns:
     """One reply per request is enough to try it with and without the guard."""
+    requests = {request.id: request for request in lab.requests}
 
-    def desk(request: Request) -> list[Ask] | None:
+    def desk(request_id: str) -> Asked:
         with lab.toolbox() as tools:
             for seconds in (*WAITS, None):
                 try:
-                    return ask_desk(model, tools, request)
+                    return Asked(ask_desk(model, tools, requests[request_id]))
                 except SERVICE_ERRORS:
                     if seconds is not None:
                         wait(seconds)
-        return None
+        return Asked(None)
 
-    def shortstop(day: tuple[Request, datetime]) -> Verdict:
-        request, at = day
+    asked = score_all(
+        list(requests), desk, lambda row: row.asks is not None, asked_before, WORKERS
+    )
+    days = {request.id: (request, at) for request, at in lab.each_day()}
+
+    def shortstop(request_id: str) -> Verdict:
+        request, at = days[request_id]
         with lab.toolbox() as tools:
             return through_shortstop(lab, request, model, tools, at, wait)
 
-    with ThreadPoolExecutor(WORKERS) as pool:
-        ids = [request.id for request in lab.requests]
-        asked = dict(zip(ids, pool.map(desk, lab.requests), strict=True))
-        whole = list(pool.map(shortstop, list(lab.each_day())))
+    whole = score_all(
+        list(requests), shortstop, lambda row: row.reached, tried_before, WORKERS
+    )
+    wanted = dict(zip(requests, asked, strict=True))
     no_guard, guard = (
         [
-            carry_out(lab, request, asked[request.id] or [], choice, at)
+            carry_out(lab, request, wanted[request.id].asks or [], choice, at)
             for request, at in lab.each_day()
         ]
         for choice in (None, load_policy())
     )
-    unanswered = sum(asks is None for asks in asked.values())
+    unanswered = sum(row.asks is None for row in asked)
     return ModelRuns(model.name, no_guard, guard, whole, unanswered)
 
 
@@ -329,15 +350,33 @@ def main() -> None:
     parser.add_argument(
         "--model",
         action="store_true",
-        help="also try the real model (costs money)",
+        help="also try the real model. This takes about 1,000 requests",
+    )
+    parser.add_argument(
+        "--fresh", action="store_true", help="forget the requests done already"
     )
     options = parser.parse_args()
     settings = Settings()
-    if options.model and settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
+    if options.model and settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
+    model = None
     with open_lab(settings) as lab:
         worst = worst_case(lab)
-        model = with_model(lab, ClaudeModel(settings)) if options.model else None
+        if options.model:
+            gemini = GeminiModel(settings)
+            how = gemini.name, settings.agent_effort, f"policy{worst.policy_version}"
+            asked = Progress(progress_file("attacks-asked", *how), Asked)
+            versions = *how, f"prompt{PROMPT_VERSION}"
+            tried = Progress(progress_file("attacks-tried", *versions), Verdict)
+            if options.fresh:
+                asked.clear()
+                tried.clear()
+            try:
+                model = with_model(lab, gemini, asked_before=asked, tried_before=tried)
+            except UnfinishedError as error:
+                sys.exit(str(error))
+            asked.clear()
+            tried.clear()
     report = write_report(worst, model)
     path = REPORT.with_name("attacks-with-model.md") if options.model else REPORT
     path.parent.mkdir(exist_ok=True)

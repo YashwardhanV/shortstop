@@ -1,5 +1,6 @@
-# Scores the rules and the agent with the real model. This spends API credit, so it
-# only ever starts by hand.
+# Scores the rules and the agent with the real model. This uses up a free key's daily
+# requests, so it only ever starts by hand. A run that needs a second day has to be done
+# on a computer that keeps `reports/progress`, because this one is thrown away.
 name: Score
 
 on:
@@ -25,7 +26,7 @@ permissions:
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -33,14 +34,14 @@ jobs:
       - run: make data
       - name: Score
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT: ${{ inputs.agent }}
           SPLIT: ${{ inputs.split }}
           RELEASE: ${{ inputs.release }}
         run: |
           set -o pipefail
           uv run "$AGENT-score" "$SPLIT" ${RELEASE:+--release "$RELEASE"} | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Save every run, so that paid runs can be replayed for free
+      - name: Save every run, so that it can be replayed without the model
         if: always()
         run: docker compose exec -T db pg_dump -U shortstop --data-only -t 'investigation*' -t oppslab.dispute_run shortstop > runs.sql
       - uses: actions/upload-artifact@v7

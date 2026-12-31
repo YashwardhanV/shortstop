@@ -4,6 +4,7 @@ It stops there. A person approves every answer, and only `oppslab-submit` sends 
 """
 
 import argparse
+import sys
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -16,8 +17,8 @@ from oppslab.models import Dispute, DisputeAnswer, DisputeRunRecord
 from oppslab.propose import propose_answer
 from oppslab.tools import DisputeToolbox
 from shortstop.answers import LockedCaseError
-from shortstop.claude import ClaudeModel
 from shortstop.config import Settings
+from shortstop.gemini import GeminiModel, OutOfQuotaError
 from shortstop.guard import Outcome, decide
 from shortstop.investigator import Model
 from shortstop.tools import open_toolbox
@@ -92,9 +93,9 @@ def main() -> None:
     parser.add_argument("dispute_ids", nargs="*")
     options = parser.parse_args()
     settings = Settings()
-    if settings.anthropic_api_key is None:
-        parser.error("set ANTHROPIC_API_KEY first")
-    model = ClaudeModel(settings)
+    if settings.gemini_api_key is None:
+        parser.error("set GEMINI_API_KEY first")
+    model = GeminiModel(settings)
     engine = create_engine(settings.database_url)
     try:
         with open_toolbox(settings) as tools:
@@ -105,7 +106,10 @@ def main() -> None:
                 ended = answer(engine, desk, model, dispute_id, datetime.now(UTC))
                 said = ended.run.choice or f"no advice, {ended.run.stop_reason}"
                 print(
-                    f"{dispute_id}: {said} -> {ended.outcome or 'nothing to approve'}"
+                    f"{dispute_id}: {said} -> {ended.outcome or 'nothing to approve'}",
+                    flush=True,
                 )
+    except OutOfQuotaError as error:
+        sys.exit(f"{error} The disputes that are left will be taken next time.")
     finally:
         engine.dispose()

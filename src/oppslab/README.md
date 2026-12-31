@@ -31,7 +31,7 @@ The agent follows a fixed list of steps. The model does three of them, and ordin
 ### From advice to the bank
 
 ```bash
-uv run oppslab-run                            # advise on every new dispute (needs ANTHROPIC_API_KEY)
+uv run oppslab-run                            # advise on every new dispute (needs GEMINI_API_KEY)
 uv run shortstop-review list                  # the exact words, the files and a code
 uv run shortstop-review approve PROPOSAL CODE
 uv run oppslab-submit                         # save drafts, then send what is approved
@@ -75,7 +75,7 @@ The attacks were written with the checks in view, so this shows which tricks are
 | Facts without evidence | 0 |
 | Advice after the deadline | 0 |
 
-To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `ANTHROPIC_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
+To measure them, start the **Score** workflow and choose `oppslab`, or run `uv run oppslab-score practice` with an `GEMINI_API_KEY`. The scores are about the advice and the proof. They never say how many disputes would be won, because only a bank decides that.
 
 ### What it has to beat
 

@@ -186,9 +186,10 @@ def write_report(results: Results) -> str:
         "",
         "## Cost and time",
         "",
-        f"On average ${average(rows, 'cost_microusd') / 1_000_000:.4f} and "
-        f"{average(rows, 'duration_ms') / 1000:.1f} s per case. "
-        f"All {len(rows)} runs cost ${cost / 1_000_000:.2f}.",
+        f"On average {average(rows, 'duration_ms') / 1000:.1f} s per case, without the "
+        "waits that a free key's limits need. At the paid price it would be "
+        f"${average(rows, 'cost_microusd') / 1_000_000:.4f} per case and "
+        f"${cost / 1_000_000:.2f} for all {len(rows)}.",
         "",
     ]
     if unreachable:

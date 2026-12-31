@@ -118,8 +118,9 @@ def write_report(results: DisputeResults) -> str:
         "",
         "## Cost and time",
         "",
-        f"On average ${mean(row.cost_microusd for row in rows) / 1_000_000:.4f} and "
-        f"{mean(row.duration_ms for row in rows) / 1000:.1f} s per dispute.",
+        f"On average {mean(row.duration_ms for row in rows) / 1000:.1f} s per dispute, "
+        "without the waits that a free key's limits need. At the paid price it would "
+        f"be ${mean(row.cost_microusd for row in rows) / 1_000_000:.4f} per dispute.",
         "",
     ]
     if unreachable:
