@@ -14,7 +14,7 @@ from shortstop.app import try_it
 from shortstop.config import Settings
 from shortstop.gemini import GeminiModel
 from shortstop.investigator import Model
-from shortstop.visits import Allowance, Visits
+from shortstop.visits import Allowance, Visit, Visits
 
 APP = str(Path(__file__).parents[1] / "streamlit_app.py")
 
@@ -49,18 +49,30 @@ def said(app: AppTest) -> str:
     return "\n".join(str(e.value) for e in [*app.markdown, *app.caption, *app.info])
 
 
+def the_visit(visits: Visits) -> Visit:
+    (visit,) = visits.open.values()
+    return visit
+
+
+def listed(app: AppTest) -> int:
+    """How many rows all the groups of the list have together."""
+    return sum(int(label.rsplit(" ", 1)[1]) for label in app.pills[0].options)
+
+
 def test_one_press_runs_the_sample_from_start_to_finish(
     monkeypatch: pytest.MonkeyPatch, visits: Visits
 ) -> None:
     app = open_app(monkeypatch, visits, ScriptedModel(*[answer() for _ in range(4)]))
-    assert app.title[0].value == "Try it"
+    assert "real customers' data" in said(app)
 
     press(app, "Use the sample files")
 
-    (table,) = app.dataframe
-    found_by = list(table.value["Found by"])
-    assert (found_by.count("Plain rules"), found_by.count("AI agent")) == (3, 4)
-    assert "real customers' data" in said(app)
+    assert app.title[0].value == "Cases"
+    assert "**7** don't" in said(app)
+    assert listed(app) == 7
+    solved = [ended.solved_by for ended in the_visit(visits).ended.values()]
+    assert sum(name.startswith("plain rules") for name in solved) == 3
+    assert len(solved) == 7
 
 
 def test_without_a_key_the_rules_still_work_and_it_says_so(
@@ -70,26 +82,40 @@ def test_without_a_key_the_rules_still_work_and_it_says_so(
 
     press(app, "Use the sample files")
 
-    assert list(app.dataframe[0].value["Found by"]).count("Nobody yet") == 4
+    assert "Not looked at yet 4" in app.pills[0].options
     assert "isn't switched on" in said(app)
 
 
-def test_the_other_screens_show_the_visitor_s_files_or_the_example(
+def test_the_list_shows_the_visitor_s_files_or_the_example(
+    monkeypatch: pytest.MonkeyPatch, visits: Visits
+) -> None:
+    app = open_app(monkeypatch, visits, None)
+    press(app, "Use the sample files")
+    mine = listed(app)
+
+    app.segmented_control[1].set_value("Example cases").run()
+    assert not app.exception
+    examples = listed(app)
+    for screen in ("Results", "Start", "Cases"):
+        app.session_state["go_to"] = screen
+        app.run()
+        assert not app.exception, screen
+
+    assert (mine, examples, listed(app)) == (7, 32, 32)
+
+
+def test_every_case_of_a_visitor_can_be_opened(
     monkeypatch: pytest.MonkeyPatch, visits: Visits
 ) -> None:
     app = open_app(monkeypatch, visits, None)
     press(app, "Use the sample files")
 
-    app.session_state["go_to"] = "Cases"
-    app.run()
-    mine = len(app.dataframe[0].value)
-    app.session_state["showing"] = "Example cases"
-    for screen in ("Investigation", "Approvals", "Disputes", "Results", "Cases"):
-        app.session_state["go_to"] = screen
+    for case in the_visit(visits).upload.cases:
+        app.session_state["open"] = case.id
         app.run()
-        assert not app.exception, screen
 
-    assert (mine, len(app.dataframe[0].value)) == (7, 25)
+        assert not app.exception
+        assert app.title[0].value != "Cases"
 
 
 def test_an_approval_of_a_visitor_is_real_but_sends_nothing(
@@ -98,14 +124,12 @@ def test_an_approval_of_a_visitor_is_real_but_sends_nothing(
     app = open_app(monkeypatch, visits, None)
     press(app, "Use the sample files")
 
-    press(app, "1 fix is waiting for your approval")
-    assert app.title[0].value == "Approvals"
+    press(app, "Open")
     press(app, "Approve")
 
     assert any("Nothing is sent" in box.value for box in app.success)
-    (visit,) = visits.open.values()
-    states = [c.state for c in try_it.VisitStore(visit.engine).cases()]
-    assert states.count("approved") == 1
+    cases = try_it.VisitStore(the_visit(visits).engine).cases()
+    assert [f.state for c in cases for f in c.fixes].count("approved") == 1
 
 
 def test_files_that_are_gone_bring_back_the_example(
@@ -113,14 +137,13 @@ def test_files_that_are_gone_bring_back_the_example(
 ) -> None:
     app = open_app(monkeypatch, visits, None)
     press(app, "Use the sample files")
-    visits.end(next(iter(visits.open.values())))
+    visits.end(the_visit(visits))
 
-    app.session_state["go_to"] = "Cases"
     app.run()
 
     assert not app.exception
     assert "deleted" in app.warning[0].value
-    assert len(app.dataframe[0].value) == 25
+    assert listed(app) == 32
 
 
 def test_a_bad_file_is_explained_as_plain_text(
@@ -138,9 +161,12 @@ def test_a_bad_file_is_explained_as_plain_text(
 def test_the_real_app_has_no_such_screen(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SHORTSTOP_MODE", "live")
 
-    app = AppTest.from_file(APP, default_timeout=60).run()
+    app = AppTest.from_file(APP, default_timeout=60)
+    app.session_state["screen"] = "Results"
+    app.run()
 
-    assert app.title[0].value == "Cases"
+    assert not app.exception
+    assert app.segmented_control[0].options == ["Cases", "Results"]
 
 
 def test_a_key_works_as_soon_as_it_is_saved_even_with_a_space(

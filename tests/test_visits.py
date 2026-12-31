@@ -100,7 +100,7 @@ def test_the_sample_holds_a_double_charge_that_a_person_can_approve(
     assert waiting.amount_paise == first.amount_paise
     assert "Nothing is sent" in store.approve(waiting)
     (after,) = store.cases()
-    assert after.state == "approved"
+    assert [fix.state for fix in after.fixes] == ["approved"]
     assert store.waiting() == []
 
 

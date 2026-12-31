@@ -4,6 +4,8 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
+- [ ] Look at the new screens (`make demo` on the branch `claude/gracious-bohr-3g15vr`) and say whether they may go to `main`. The live demo changes a few minutes after that.
+- [ ] Decide whether to make the video again. It still shows the old screens.
 - [ ] Run the sample files once on the live demo, to see whether Gemini finds the double charge with 12 lookups.
 - [ ] Tag `v1.1` on GitHub: Releases, “Draft a new release”, target `main`.
 - [ ] Give the Streamlit app a Gemini key of its own, from a new project. Then the two apps no longer share the free requests.

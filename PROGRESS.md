@@ -4,6 +4,16 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2026-12-31
 
+### Three screens instead of six
+- **Start, Cases and Results.** Cases took over Cases, Investigation, Disputes and Approvals: one list for payments and disputes, and a page for each with its proof and its decision. The user chose the look from six drawings.
+- A payment is a bar of what arrived and a piece for each cause, and the pieces always add up. What can't be undone gets one big question on a yellow screen. For a reply to a bank, the buttons come after its words.
+- **A mistake in the old list is gone.** It showed only the last fix of a case, so 3 of the 9 waiting cases said “Fix allowed”.
+- The results now start with the final scores, and say that they are from version 1.0.
+- Checked in a real browser at desktop and phone size, on the recording and with the sample files, without an AI key. That found three things that the tests couldn't: Streamlit's invisible header covered the navigation, a case opened halfway down the page, and the menu covered “Results” on a phone.
+- 15 bugs were planted. The tests caught 11, and 14 after four new ones. The last one changes nothing.
+- Left out: the replay of the steps one by one, and the dark theme.
+- Not done: the video still shows the old screens, and the new ones have not run on Streamlit's own host.
+
 ### Version 1.1: 12 lookups, and a licence
 - A case may now take 12 lookups and cost 3 US cents. Before, it was 8 and 2. The money had to grow too: Gemini's dearest case with 8 lookups had already cost 1.94 cents.
 - **59 of 60 on practice with Claude Haiku**, up from 56, and never confidently wrong. All double charges were found. In the one miss, the proof check rejected the answer. This is a single run.
