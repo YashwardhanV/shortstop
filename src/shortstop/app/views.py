@@ -11,6 +11,20 @@ class View(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class PartView(View):
+    """One cause, and how much of the difference it explains."""
+
+    cause: str
+    amount_paise: int
+
+
+class FixView(View):
+    id: str
+    action: str
+    amount_paise: int
+    state: str
+
+
 class CaseView(View):
     id: str
     status: str
@@ -20,9 +34,9 @@ class CaseView(View):
     reason: str
     # None until the agent has looked at it. Empty means it said UNKNOWN.
     causes: list[str] | None
-    # Its latest proposal, and where that has got to.
-    action: str | None
-    state: str | None
+    parts: list[PartView]
+    # Every fix that was ever proposed for it, the oldest first.
+    fixes: list[FixView]
 
 
 class StepView(View):
@@ -31,10 +45,20 @@ class StepView(View):
     body: str
 
 
+class ProofView(View):
+    """One record: a sentence of our own, and apart from it what somebody typed."""
+
+    id: str
+    says: str
+    typed: str | None = None
+    # Everything on file, where the sentence leaves something out.
+    record: str | None = None
+
+
 class FindingView(View):
     cause: str
     amount_paise: int
-    evidence: list[str]
+    evidence: list[ProofView]
 
 
 class EventView(View):
@@ -45,6 +69,7 @@ class EventView(View):
 
 
 class ProposalView(View):
+    id: str
     action: str
     amount_paise: int
     payment_id: str | None
@@ -79,10 +104,10 @@ class DisputeRunView(View):
     detail: str | None
     why: str | None
     # The message or note that the advice rests on, when the records say otherwise.
-    rests_on: str | None
+    rests_on: ProofView | None
     missing: list[str]
     reply: str | None
-    evidence: list[str]
+    evidence: list[ProofView]
     steps: list[StepView]
     proposals: list[ProposalView]
 
@@ -100,7 +125,8 @@ class DisputeView(View):
 
 class ApprovalView(View):
     proposal_id: str
-    # The case or the dispute that it is about.
+    # The case or the dispute that it is about, and the same in words.
+    about_id: str
     subject: str
     action: str
     amount_paise: int
@@ -108,14 +134,19 @@ class ApprovalView(View):
     destination: str | None
     guard_reason: str
     reason: str
-    evidence: list[str]
+    evidence: list[ProofView]
     explanation: str | None
-    rests_on: str | None
+    rests_on: ProofView | None
     # The exact reply to a bank, and its files as PNGs in base64.
     words: str | None
     pictures: list[str]
     # A hash of the exact action, so that approving sends back what was shown.
     code: str
+
+    @property
+    def final(self) -> bool:
+        """Whether it leaves the building: money, or an answer to a bank."""
+        return self.words is not None or self.destination is not None
 
 
 class Snapshot(View):
@@ -224,28 +255,17 @@ DISPUTE_STATUSES = {
 }
 
 
-def dispute_name(dispute: DisputeView) -> str:
-    complaint = COMPLAINTS.get(dispute.complaint or "", "No reason given")
-    return f"{complaint}: {in_rupees(dispute.amount_paise)}"
+def complaint_name(dispute: DisputeView) -> str:
+    return COMPLAINTS.get(dispute.complaint or "", "No reason given")
 
 
 def cause_names(causes: list[str] | None) -> str:
     if causes is None:
         return "Not looked at yet"
-    return ", ".join(CAUSES.get(cause, cause) for cause in causes) or "Unknown"
-
-
-def standing(case: CaseView) -> str:
-    """Where a case stands, in words that say whether somebody has to do something."""
-    if case.state is None:
-        return "Not looked at yet"
-    if case.state == "allowed":
-        return {
-            "SEND_TO_PERSON": "Needs a person to look",
-            "WAIT_AND_RECHECK": "Wait for the money",
-            "REFUND_ONE_PAYMENT": "Refund allowed",
-        }.get(case.action or "", "Fix allowed")
-    return STATES[case.state]
+    names = [CAUSES.get(cause, cause) for cause in causes]
+    if not names:
+        return "Unknown"
+    return ", ".join([names[0], *(name[0].lower() + name[1:] for name in names[1:])])
 
 
 def gap(paise: int) -> str:

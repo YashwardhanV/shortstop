@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from oppslab.models import Dispute, DisputeRunRecord, ProofFile
 from oppslab.propose import cited_in
 from oppslab.rulebook import IST, complaint
+from shortstop.app.proof_text import proof
 from shortstop.app.views import (
     ApprovalView,
     CaseView,
@@ -21,11 +22,13 @@ from shortstop.app.views import (
     DisputeView,
     EventView,
     FindingView,
+    FixView,
+    PartView,
     ProposalView,
     RunView,
     StepView,
 )
-from shortstop.approvals import about, approve, code_for, evidence, plain, reject
+from shortstop.approvals import about, approve, code_for, plain, reject
 from shortstop.models import (
     AuditEvent,
     GuardDecision,
@@ -72,21 +75,28 @@ class LiveStore:
                 )
             ):
                 latest[case_id] = run_id
-            causes: dict[UUID, list[str]] = {}
-            for run_id, cause in session.execute(
-                select(
-                    InvestigationFinding.investigation_id, InvestigationFinding.cause
-                ).order_by(InvestigationFinding.position)
+            parts: dict[UUID, list[PartView]] = {}
+            for finding in session.scalars(
+                select(InvestigationFinding).order_by(InvestigationFinding.position)
             ):
-                causes.setdefault(run_id, []).append(cause)
-            states: dict[str | None, tuple[str, str]] = {}
-            for about_case, action, state in session.execute(
-                select(Proposal.case_id, Proposal.action, ProposalState.state)
+                parts.setdefault(finding.investigation_id, []).append(
+                    PartView(cause=finding.cause, amount_paise=finding.amount_paise)
+                )
+            fixes: dict[str | None, list[FixView]] = {}
+            for proposal, state in session.execute(
+                select(Proposal, ProposalState.state)
                 .where(Proposal.case_id.is_not(None))
                 .join(ProposalState, ProposalState.proposal_id == Proposal.id)
-                .order_by(Proposal.created_at)
+                .order_by(Proposal.created_at, Proposal.position)
             ):
-                states[about_case] = (action, state)
+                fixes.setdefault(proposal.case_id, []).append(
+                    FixView(
+                        id=str(proposal.id),
+                        action=plain(proposal.action),
+                        amount_paise=proposal.amount_paise,
+                        state=state,
+                    )
+                )
             cases = session.scalars(select(MismatchCase).order_by(MismatchCase.id))
             return [
                 CaseView(
@@ -97,14 +107,17 @@ class LiveStore:
                     gateway_paise=case.gateway_amount_paise,
                     reason=plain(case.reason),
                     causes=(
-                        list(dict.fromkeys(causes.get(latest[case.id], [])))
+                        list(dict.fromkeys(part.cause for part in found))
                         if case.id in latest
                         else None
                     ),
-                    action=states.get(case.id, (None, None))[0],
-                    state=states.get(case.id, (None, None))[1],
+                    parts=found,
+                    fixes=fixes.get(case.id, []),
                 )
                 for case in cases
+                for found in [
+                    parts.get(latest[case.id], []) if case.id in latest else []
+                ]
             ]
 
     def runs(self, case_id: str) -> list[RunView]:
@@ -195,7 +208,7 @@ def run_view(session: Session, record: InvestigationRecord) -> RunView:
             FindingView(
                 cause=finding.cause,
                 amount_paise=finding.amount_paise,
-                evidence=[evidence(session, ref) for ref in finding.evidence_ids],
+                evidence=[proof(session, ref) for ref in finding.evidence_ids],
             )
             for finding in findings
         ],
@@ -229,10 +242,10 @@ def dispute_run_view(session: Session, run: DisputeRunRecord) -> DisputeRunView:
         stop_reason=run.stop_reason,
         detail=plain(run.detail) if run.detail else None,
         why=plain(run.why) if run.why else None,
-        rests_on=evidence(session, run.explained_by) if run.explained_by else None,
+        rests_on=proof(session, run.explained_by) if run.explained_by else None,
         missing=run.missing,
         reply=plain(run.reply, limit=5_000) if run.reply else None,
-        evidence=[evidence(session, ref) for ref in cited],
+        evidence=[proof(session, ref) for ref in cited],
         steps=dispute_steps(run.steps),
         proposals=[proposal_view(session, proposal) for proposal in proposals],
     )
@@ -300,6 +313,7 @@ def proposal_view(session: Session, proposal: Proposal) -> ProposalView:
         .order_by(AuditEvent.id)
     )
     return ProposalView(
+        id=str(proposal.id),
         action=plain(proposal.action),
         amount_paise=proposal.amount_paise,
         payment_id=proposal.payment_id,
@@ -323,6 +337,7 @@ def approval_view(session: Session, proposal: Proposal) -> ApprovalView:
     what = about(session, proposal)
     return ApprovalView(
         proposal_id=str(proposal.id),
+        about_id=proposal.dispute_id or proposal.case_id or "",
         subject=what.subject,
         action=plain(proposal.action),
         amount_paise=proposal.amount_paise,
@@ -330,9 +345,9 @@ def approval_view(session: Session, proposal: Proposal) -> ApprovalView:
         destination=plain(proposal.destination) if proposal.destination else None,
         guard_reason=plain(decision.reason),
         reason=what.reason,
-        evidence=[evidence(session, ref) for ref in proposal.evidence_ids],
+        evidence=[proof(session, ref) for ref in proposal.evidence_ids],
         explanation=what.explanation,
-        rests_on=what.rests_on,
+        rests_on=proof(session, what.rests_on_id) if what.rests_on_id else None,
         words=what.words,
         pictures=pictures(session, proposal),
         code=code_for(proposal),

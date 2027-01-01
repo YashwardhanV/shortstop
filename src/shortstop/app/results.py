@@ -22,6 +22,32 @@ class SavedScore:
     text: str
 
 
+@dataclass(frozen=True)
+class FinalNumbers:
+    right: str
+    wrong: str
+    advice: str
+
+
+def final_numbers(folder: Path = REPORTS) -> FinalNumbers:
+    """The headline of both agents, read from their reports on locked cases."""
+
+    def final(prefix: str) -> list[list[dict[str, str]]]:
+        return tables(next(s.text for s in saved_scores(prefix, folder) if s.final))
+
+    def short(cell: str) -> str:
+        return "{} of {}".format(*numbers(cell))
+
+    versions = {row["Version"]: row for row in final("scores")[1]}
+    whole = versions["Rules, then agent"]
+    advice = {row["Measure"]: row["Score"] for row in final("disputes")[0]}
+    return FinalNumbers(
+        right=short(whole["Right cause"]),
+        wrong=short(whole["Confident but wrong"]),
+        advice=short(advice["Right advice"]),
+    )
+
+
 def report(name: str) -> str:
     return (REPORTS / name).read_text()
 

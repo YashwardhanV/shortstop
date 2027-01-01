@@ -1,6 +1,8 @@
 [server]
 # In MB. The files that people try are small.
 maxUploadSize = 1
+# Serves the font in `static/`, so that a visitor's browser asks nobody else for it.
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
@@ -10,12 +12,37 @@ gatherUsageStats = false
 showErrorDetails = "none"
 toolbarMode = "viewer"
 
+# Dark only. The colours of the bars were chosen and checked on this background.
 [theme]
-baseRadius = "small"
-headingFontSizes = ["2.1rem", "1.5rem", "1.2rem", "1.05rem", "1rem", "0.95rem"]
+base = "dark"
+primaryColor = "#3f74cc"
+backgroundColor = "#0f131a"
+secondaryBackgroundColor = "#171c26"
+textColor = "#e8ecf3"
+borderColor = "#2a3240"
+linkColor = "#8fbcf5"
+codeBackgroundColor = "#171c26"
+codeTextColor = "#c9d2e0"
+# Warnings, and the label on what can't be undone, share one amber.
+yellowTextColor = "#f0a868"
+yellowBackgroundColor = "#2a2019"
+orangeTextColor = "#f0a868"
+orangeBackgroundColor = "#33261b"
+font = "Figtree, system-ui, sans-serif"
+baseFontSize = 16
+baseRadius = "8px"
+headingFontSizes = ["2.5rem", "1.5rem", "1.25rem", "1.1rem", "1rem", "0.95rem"]
+headingFontWeights = [700, 600, 600, 600, 600, 600]
 
-[theme.light]
-primaryColor = "#1f5fae"
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/figtree-latin.woff2"
+weight = "300 900"
+unicodeRange = "U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215"
 
-[theme.dark]
-primaryColor = "#6aa9f0"
+# This one has the rupee sign.
+[[theme.fontFaces]]
+family = "Figtree"
+url = "app/static/figtree-latin-ext.woff2"
+weight = "300 900"
+unicodeRange = "U+100-130, U+132-151, U+154-24F, U+1E00-1EFF, U+20A8-20AB, U+20AD-20C0"

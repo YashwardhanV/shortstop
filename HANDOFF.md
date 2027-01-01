@@ -20,10 +20,12 @@ The free mode needs a `GEMINI_API_KEY`, in `.env` or as a repository secret for 
 
 https://shortstop-agent.streamlit.app runs `streamlit_app.py`. Streamlit Community Cloud updates it by itself after every push to `main`, so a broken `main` breaks the demo. It is set to Python 3.12 and sleeps when nobody visits.
 
-- **Try it** (`app/try_it.py`) runs the real pipeline on a visitor's CSV files. `uploads.py` reads them, and `visits.py` holds the databases and the limits.
+- **Start** (`app/try_it.py`) runs the real pipeline on a visitor's CSV files. `uploads.py` reads them, and `visits.py` holds the databases and the limits.
 - Its only secret is `GEMINI_API_KEY`, in the app's settings on Streamlit. Without it only the rules run.
 - Its Postgres is started by the app and has no network address. Everything in it is gone when the app restarts, and so are the counts of the daily limit.
-- The other screens play `demo.json` until a visitor has files of their own.
+- **Cases** plays `demo.json` until a visitor has files of their own.
+- The three new screens went to `main` on 2026-12-31. They were opened there the same day, and Start, Cases, a refund question and Results work. Uploading files was not tried.
+- From a cloud session, open the demo at `https://shortstop-agent.streamlit.app/~/+/`. The plain address first goes through `share.streamlit.io`, which the network may block.
 
 ## Branches
 
@@ -48,7 +50,7 @@ BalanceTrail mismatch
   -> executor.py         sends refunds; it holds the Razorpay key and has no model
 ```
 
-`pipeline.py` runs a case from the rules to the guard. `progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests. `app/` has the screens: `live.py` reads Postgres, `demo.py` plays `demo.json`, and `record.py` makes that file.
+`pipeline.py` runs a case from the rules to the guard. `progress.py` moves a proposal between states and writes the audit log. `testdata/` makes the 200 cases, `scoring.py` and `score_run.py` score them, and `attacks/` holds the attack tests. `app/` has the three screens (Start, Cases, Results): `main.py` is the shell and the results, `cases.py` the list and the pages, `worklist.py` decides what needs a person and splits a payment into the pieces of its bar, `proof_text.py` writes the proof in plain sentences, and `draw.py` holds all the HTML and CSS. `live.py` reads Postgres, `demo.py` plays `demo.json`, and `record.py` makes that file.
 
 OppsLab is in `src/oppslab/` with its own README. It shares Shortstop's guard, approvals, database and `answers` schema.
 
@@ -79,6 +81,7 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - For OppsLab the user chose Claude for the final score. The 70 locked disputes were used for release `v2.0` and must not be used again for it. Don't tune anything to its eight mistakes.
 - Claude must get no tools and no project files in those runs. `tests/test_claude_code.py` checks this.
 - There is no Razorpay account yet, so Phase 6 uses the fake.
+- The look, chosen from six drawings: bars that show where the money went, and one question in a panel of its own for what can't be undone. **Dark throughout, calm and professional.** The user rejected a bright yellow screen. The design is in `docs/superpowers/specs/2026-12-31-three-screens-design.md`.
 - Lead with the 96% when presenting Shortstop, and mention “0 confidently wrong” with it.
 - Keep building from phase to phase without stopping to ask.
 
@@ -103,7 +106,12 @@ In a cloud session Docker may not be running. Start it with `dockerd &` and run 
 - `proof_record` holds every kind of record. Its shapes are in `records.py`, and a new kind also needs the check in a migration.
 - Migration `s009` refuses a database with the first test disputes in it. Use an empty one.
 - A payment that is in dispute can't be refunded, and the other way round. Both are in `within_payment` in the guard.
-- In the screens, show outside text only with `st.code`. As Markdown it could fake a message or load a picture.
+- In the screens, show outside text only with `st.code`, or with `st.text` for an ID inside a proof sentence. As Markdown it could fake a message or load a picture. `draw.py` is the only place that writes HTML, and it gets only our own labels and amounts.
+- The CSS in `draw.py` relies on class names of Streamlit 1.69. After an update, open the screens in a browser: the tests can't see that something covers a button.
+- A sentence in `proof_text.py` may never say more than its record. What somebody typed stays out of it, and an unknown kind of record gets no sentence of its own.
+- Show times in India. A file with only a date is saved as midnight in India, which is the day before in UTC.
+- Streamlit's host swaps in new code while the app runs, and keeps everything in `st.cache_resource`. Never cache data there whose shape can change. After every push to `main`, open a case on the live demo.
+- A case can have several fixes. Never judge it by the last one.
 - Never send real customers' data with a free key. Google may use it.
 
 ## Known weaknesses

@@ -19,6 +19,8 @@ from oppslab.propose import propose_answer
 from oppslab.submit import run_once
 from oppslab.testdata import DisputeData, generate, load
 from oppslab.tools import RecordRow
+from shortstop.app.live import LiveStore
+from shortstop.app.worklist import Group, worklist
 from shortstop.approvals import approve, code_for, review
 from shortstop.causes import Action
 from shortstop.executor import NotReady
@@ -232,6 +234,20 @@ def test_every_answer_waits_for_a_person_however_small(
     decision = ask_guard(engine, proposed(engine, dispute, choice), dispute)
 
     assert (decision.outcome, decision.rule) == (Outcome.HOLD, Rule.DISPUTE_ANSWER)
+
+
+@pytest.mark.parametrize("choice", ["FIGHT", "ACCEPT"])
+def test_a_held_answer_is_in_the_list_of_what_needs_a_person(
+    engine: Engine, choice: str
+) -> None:
+    dispute = FIGHT if choice == "FIGHT" else ACCEPT
+    ready(engine, dispute, choice)
+    store = LiveStore(engine)
+
+    items = worklist(store.cases(), store.disputes(), store.waiting())
+
+    waits = [item for item in items if item.group == Group.APPROVE]
+    assert [(item.id, item.final) for item in waits] == [(dispute.id, True)]
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""The screen where a visitor tries Shortstop on their own files.
+"""The first screen, where a visitor tries Shortstop on their own files.
 
 It runs the real thing: plain rules, the agent, the proof check, the guard and the
 approvals, on a database that only this visitor has. No payment key is ever here.
@@ -8,25 +8,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
-import pandas as pd
 import streamlit as st
 from pydantic import SecretStr
 from streamlit.errors import StreamlitSecretNotFoundError
 
+from shortstop.app import draw
+from shortstop.app.demo import DemoStore
 from shortstop.app.live import LiveStore
-from shortstop.app.views import (
-    STATUSES,
-    ApprovalView,
-    DisputeView,
-    cause_names,
-    gap,
-    standing,
-)
+from shortstop.app.views import ApprovalView, CaseView, DisputeView
+from shortstop.app.worklist import split
 from shortstop.approvals import approve, reject
 from shortstop.config import Settings
 from shortstop.investigator import Model
 from shortstop.modes import chosen_model
-from shortstop.uploads import FileProblem, match, read_books, read_report
+from shortstop.money import in_rupees
+from shortstop.uploads import FileProblem, Upload, match, read_books, read_report
 from shortstop.visits import (
     AI_CASES_A_VISITOR,
     Allowance,
@@ -37,6 +33,8 @@ from shortstop.visits import (
 )
 
 SAMPLES = Path(__file__).with_name("samples")
+# The payment in the headline. It is one of the example cases.
+EXAMPLE = "case_EyjChdmNGOBKSd"
 REPORT, BOOKS = "settlement-report.csv", "books.csv"
 
 COLUMNS = """\
@@ -126,24 +124,31 @@ def own_store() -> VisitStore | None:
     visit: Visit = st.session_state["visit"]
     if open_visits().is_open(visit):
         return VisitStore(visit.engine)
-    for name in ("visit", "showing", "case_id"):
+    for name in ("visit", "showing", "open"):
         st.session_state.pop(name, None)
     return None
 
 
-def show_try_it() -> None:
+def example() -> CaseView:
+    return next(case for case in DemoStore().cases() if case.id == EXAMPLE)
+
+
+def show_start() -> None:
+    shown = example()
+    st.title(f"You expected {in_rupees(shown.ledger_paise or 0)}. See where it went.")
+    draw.bar(split(shown), big=True)
     st.write(
-        "Give it what the payment gateway settled and what your books say. It finds "
-        "the payments that don't match, and an AI agent works out why."
+        "Shortstop compares your settlement report with your books, finds the "
+        "payments that don't match, and proves why."
     )
-    if st.button("Use the sample files", type="primary", width="stretch"):
+    if st.button("Use the sample files", type="primary"):
         st.session_state["files"] = (
             (SAMPLES / REPORT).read_bytes(),
             (SAMPLES / BOOKS).read_bytes(),
         )
         st.session_state.pop("visit", None)
         st.session_state["go"] = True
-    with st.expander("Or use your own files", expanded="files" not in st.session_state):
+    with st.expander("Or upload your own two CSV files"):
         report = st.file_uploader("Settlement report", type="csv", max_upload_size=1)
         books = st.file_uploader("Books", type="csv", max_upload_size=1)
         st.caption(
@@ -193,13 +198,13 @@ def show_files(report_file: bytes, books_file: bytes) -> None:
     if not upload.cases:
         st.success(f"All {upload.matched} payments match the books.")
         return
-    st.write(f"**{upload.matched}** payments match, and **{len(upload.cases)}** don't.")
+    st.write(outcome(upload))
     visit: Visit | None = st.session_state.get("visit")
     if visit is not None and not open_visits().is_open(visit):
         visit = None
     start = st.session_state.pop("go", False)
     if visit is None and not start:
-        start = st.button("Find out why", type="primary", width="stretch")
+        start = st.button("Find out why", type="primary")
     if start and visit is None:
         old: Visit | None = st.session_state.pop("old_visit", None)
         if old is not None:
@@ -207,10 +212,20 @@ def show_files(report_file: bytes, books_file: bytes) -> None:
         visit = open_visits().start(upload)
         st.session_state.update(visit=visit, old_visit=visit, showing="Your files")
         st.session_state.pop("handled", None)
-        st.session_state.pop("case_id", None)
+        st.session_state.pop("group", None)
         explain(visit)
-    if visit is not None:
-        show_outcome(visit)
+        go_to_cases()
+    if visit is not None and st.button("See the cases", type="primary"):
+        go_to_cases()
+
+
+def outcome(upload: Upload) -> str:
+    return f"**{upload.matched}** payments match, and **{len(upload.cases)}** don't."
+
+
+def go_to_cases() -> None:
+    st.session_state.update(go_to="Cases", showing="Your files")
+    st.rerun()
 
 
 def explain(visit: Visit) -> None:
@@ -233,47 +248,12 @@ def explain(visit: Visit) -> None:
         status.update(label="Done", state="complete", expanded=False)
 
 
-def show_outcome(visit: Visit) -> None:
+def show_progress() -> None:
+    """What was done with the visitor's files, above the list of their cases."""
+    visit: Visit = st.session_state["visit"]
+    st.write(outcome(visit.upload))
     if visit.stopped:
         st.caption(visit.stopped)
     elif visit.left and st.button("Go on with the rest"):
         explain(visit)
         st.rerun()
-    cases = VisitStore(visit.engine).cases()
-    picked = st.dataframe(
-        pd.DataFrame(
-            {
-                "Cause": [cause_names(case.causes) for case in cases],
-                "Difference": [gap(case.difference_paise) for case in cases],
-                "Where it stands": [standing(case) for case in cases],
-                "Problem": [STATUSES[case.status] for case in cases],
-                "Found by": [found_by(visit, case.id) for case in cases],
-            }
-        ),
-        hide_index=True,
-        on_select="rerun",
-        selection_mode="single-row",
-    )
-    st.caption("Choose a row to see the proof and every step.")
-    rows = picked["selection"]["rows"]
-    if rows and cases[rows[0]].causes is not None:
-        go_to("Investigation", case_id=cases[rows[0]].id)
-    held = sum(case.state == "held" for case in cases)
-    if held and st.button(
-        f"{held} {'fix is' if held == 1 else 'fixes are'} waiting for your approval",
-        width="stretch",
-    ):
-        go_to("Approvals")
-
-
-def found_by(visit: Visit, case_id: str) -> str:
-    ended = visit.ended.get(case_id)
-    if ended is None:
-        return "Nobody yet"
-    return "Plain rules" if ended.solved_by.startswith("plain rules") else "AI agent"
-
-
-def go_to(screen: str, **state: str) -> None:
-    st.session_state.update(state)
-    st.session_state.update(go_to=screen, showing="Your files")
-    st.rerun()

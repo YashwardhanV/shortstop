@@ -39,11 +39,11 @@ Open the [live demo](https://shortstop-agent.streamlit.app), or run the same scr
 make demo
 ```
 
-**Try it** takes a settlement report and your books as CSV files, or the two sample files. It finds the payments that don't match and runs the real thing on them: the plain rules, the agent, the proof check, the guard and the approvals. Every visitor gets a Postgres database of their own, which is deleted after an hour. You can approve a refund, but nothing is ever sent, because there is no payment key.
+**Start** takes a settlement report and your books as CSV files, or the two sample files. It finds the payments that don't match and runs the real thing on them: the plain rules, the agent, the proof check, the guard and the approvals. Every visitor gets a Postgres database of their own, which is deleted after an hour. You can approve a refund, but nothing is ever sent, because there is no payment key.
 
 The agent needs a `GEMINI_API_KEY`. Without one, or when the day's free requests are used up, only the plain rules run. Leave out real customers' data, because Google may use what a free key sends.
 
-The other screens start with 25 example cases and 7 disputes. Those are a recording in which a script played the model's part, so they show how Shortstop works and not how well a real model does.
+**Cases** is one list of what to approve, what to look into and what is done. It starts with 25 example cases and 7 disputes. Those are a recording in which a script played the model's part, so they show how Shortstop works and not how well a real model does.
 
 ## Can it be tricked?
 
@@ -126,7 +126,7 @@ Gemini has not been scored on the locked cases, because the free limits would st
 You need Docker as well.
 
 ```bash
-make start       # the same five screens on your own database, with real approvals
+make start       # the same screens on your own database, with real approvals
 make check       # lint, types and tests, the same as CI
 make data        # load the 200 test cases and the 100 test disputes
 make baseline    # score the plain rules on the practice cases

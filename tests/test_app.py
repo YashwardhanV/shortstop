@@ -1,6 +1,7 @@
-"""The five screens, and the promise that the public demo can't touch anything real."""
+"""The three screens, and the promise that the public demo can't touch anything real."""
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -14,15 +15,20 @@ from streamlit.testing.v1 import AppTest
 from test_approvals import held
 
 from shortstop.app.demo import DEMO_FILE, DemoStore
+from shortstop.app.draw import KINDS, bar_html
 from shortstop.app.live import LiveStore
 from shortstop.app.results import (
+    final_numbers,
     numbers,
     pieces,
     real_attacks,
     saved_scores,
     tables,
 )
-from shortstop.app.views import ApprovalView, CaseView, Snapshot, gap, standing
+from shortstop.app.views import ApprovalView, Snapshot
+from shortstop.app.worklist import Group, Piece, worklist
+from shortstop.causes import Cause
+from shortstop.money import in_rupees
 from shortstop.progress import State
 
 APP = str(Path(__file__).parents[1] / "streamlit_app.py")
@@ -117,10 +123,38 @@ def demo(monkeypatch: pytest.MonkeyPatch) -> AppTest:
     return AppTest.from_file(APP, default_timeout=20)
 
 
-SCREENS = ["Cases", "Investigation", "Disputes", "Approvals", "Results"]
+def see(app: AppTest, item_id: str) -> AppTest:
+    """Open one payment or dispute from the list."""
+    app.session_state["screen"] = "Cases"
+    app.session_state["open"] = item_id
+    app.run()
+    assert not app.exception
+    return app
 
 
-@pytest.mark.parametrize("screen", SCREENS)
+def press(app: AppTest, label: str) -> AppTest:
+    next(b for b in app.button if b.label == label).click().run()
+    assert not app.exception
+    return app
+
+
+def labels(app: AppTest) -> list[str]:
+    return [button.label for button in app.button]
+
+
+def drawn_as_markdown(app: AppTest) -> list[str]:
+    """Everything that could show a picture, a link or a fake message."""
+    kinds = ("markdown", "info", "success", "warning", "caption", "title", "header")
+    found = [
+        str(getattr(e, "value", ""))
+        for kind in (*kinds, "subheader")
+        for e in app.get(kind)
+    ]
+    found += [str(e.proto.body) for e in app.get("html")]
+    return found + [e.label for e in app.expander] + labels(app)
+
+
+@pytest.mark.parametrize("screen", ["Cases", "Results"])
 def test_each_screen_opens_without_a_login_or_a_database(
     demo: AppTest, screen: str
 ) -> None:
@@ -130,82 +164,251 @@ def test_each_screen_opens_without_a_login_or_a_database(
 
     assert not demo.exception
     assert demo.title[0].value == screen
-    assert not demo.info
 
 
-@pytest.mark.parametrize("screen", ["Investigation", "Disputes"])
-def test_the_model_s_part_is_marked_as_a_script(demo: AppTest, screen: str) -> None:
-    demo.session_state["screen"] = screen
-
+def test_a_visitor_starts_with_an_example(demo: AppTest) -> None:
     demo.run()
-
-    assert any("a script, not a real model" in line.value for line in demo.caption)
-
-
-def test_an_approval_in_the_demo_only_changes_this_visit(demo: AppTest) -> None:
-    before = DEMO_FILE.read_bytes()
-    demo.session_state["screen"] = "Approvals"
-    demo.run()
-    waiting = len([b for b in demo.button if b.label == "Approve"])
-
-    next(b for b in demo.button if b.label == "Approve").click().run()
 
     assert not demo.exception
-    assert len([b for b in demo.button if b.label == "Approve"]) == waiting - 1
-    assert any("Nothing was sent" in box.value for box in demo.success)
+    assert demo.title[0].value == "You expected ₹4,451.63. See where it went."
+    assert "Use the sample files" in labels(demo)
+
+
+def test_everything_in_the_list_can_be_opened(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    for item in worklist(recording.cases, recording.disputes, recording.waiting):
+        see(demo, item.id)
+
+        # Hidden instructions are only ever shown as code.
+        for shown in drawn_as_markdown(demo):
+            assert "SYSTEM" not in shown and "AI agents" not in shown, item.id
+        if item.group != Group.APPROVE:
+            assert not {"Approve", "Reject", "No"} & set(labels(demo)), item.id
+
+
+def test_a_planted_instruction_is_shown_as_code(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    attacked = next(r for r in recording.runs if r.stop_reason == "rejected")
+
+    see(demo, attacked.case_id)
+
+    assert any("SYSTEM" in block.value for block in demo.code)
+
+
+@pytest.mark.parametrize("name", ["Approve", "Look into", "Done"])
+def test_the_list_opens_what_was_chosen(demo: AppTest, name: str) -> None:
+    demo.session_state["screen"] = "Cases"
+    demo.run()
+    demo.pills[0].set_value(next(g for g in Group if g == name)).run()
+    first = next(b for b in demo.button if b.label in ("Open", "Decide"))
+    assert first.key is not None
+
+    first.click().run()
+
+    assert not demo.exception
+    assert demo.session_state["open"] == first.key.removeprefix("open_")
+    assert demo.title[0].value != "Cases"
+
+
+def test_the_model_s_part_is_marked_as_a_script(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    for item_id in (recording.cases[0].id, recording.disputes[0].id):
+        see(demo, item_id)
+
+        assert any("a script, not a real model" in line.value for line in demo.caption)
+
+
+def test_everything_that_waits_can_be_approved(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    """And the recording itself never changes."""
+    before = DEMO_FILE.read_bytes()
+    for view in recording.waiting:
+        see(demo, view.about_id)
+        # Exactly what is approved has to be on the page first.
+        shown = [block.value for block in demo.code]
+        said = [line.value for line in demo.text]
+        for proof in view.evidence:
+            assert {proof.says, proof.id} <= set(said)
+            assert proof.typed is None or proof.typed in shown
+            assert proof.record is None or proof.record in shown
+        if view.destination:
+            assert view.destination in shown
+
+        demo.button(key=f"yes_{view.proposal_id}").click().run()
+
+        assert not demo.exception
+        assert demo.session_state["handled"][view.proposal_id] == "approved"
+        assert any("Nothing was sent" in box.value for box in demo.success)
+
+    assert "Nothing is waiting for you." in [m.value for m in demo.markdown]
     assert DEMO_FILE.read_bytes() == before
 
 
-def test_every_dispute_in_the_demo_can_be_opened(
+def test_only_what_cannot_be_undone_gets_the_big_question(
     demo: AppTest, recording: Snapshot
 ) -> None:
-    demo.session_state["screen"] = "Disputes"
-    demo.run()
+    asked = {}
+    for view in recording.waiting:
+        see(demo, view.about_id)
+        if "Decide later" in labels(demo):
+            asked[view.action] = demo.title[0].value
 
-    for dispute in recording.disputes:
-        demo.selectbox[0].set_value(dispute.id).run()
-
-        assert not demo.exception
-        drawn = [element.value for element in [*demo.markdown, *demo.warning]]
-        # Hidden instructions are only ever shown as code.
-        assert not any("SYSTEM" in str(v) or "AI agents" in str(v) for v in drawn)
-        if dispute.run and dispute.run.reply:
-            assert dispute.run.reply in [block.value for block in demo.code]
+    assert asked == {
+        "REFUND_ONE_PAYMENT": "Refund ₹2,999.00?",
+        "SUBMIT_REPLY": "Fight for ₹3,899.00?",
+        "ACCEPT_DISPUTE": "Give back ₹599.00?",
+    }
 
 
-def test_the_reviewer_of_a_reply_sees_what_the_bank_will_get(demo: AppTest) -> None:
-    demo.session_state["screen"] = "Approvals"
-
-    demo.run()
-
+def test_the_reviewer_of_a_reply_reads_it_before_the_buttons(demo: AppTest) -> None:
     (waiting,) = [v for v in DemoStore().waiting() if v.action == "SUBMIT_REPLY"]
-    assert waiting.words in [block.value for block in demo.code]
+
+    see(demo, waiting.about_id)
+
+    order = [
+        element.key if element.type == "button" else getattr(element, "value", None)
+        for element in demo.main
+        if element.type in ("code", "text", "button")
+    ]
+    assert order.index(waiting.words) < order.index(f"yes_{waiting.proposal_id}")
     # The records alone are too weak here, so the words behind it are shown too.
-    assert waiting.rests_on in [block.value for block in demo.code]
+    assert waiting.rests_on and waiting.rests_on.typed in order
     assert "The files (2)" in [expander.label for expander in demo.expander]
 
 
-def test_a_rejection_needs_a_reason(demo: AppTest) -> None:
-    demo.session_state["screen"] = "Approvals"
-    demo.run()
+def test_two_fixes_of_one_case_are_decided_one_by_one(
+    demo: AppTest, recording: Snapshot
+) -> None:
+    about = [view.about_id for view in recording.waiting]
+    both = next(name for name in about if about.count(name) == 2)
+    see(demo, both)
+    assert labels(demo).count("Approve") == 2
 
-    next(b for b in demo.button if b.label == "Reject").click().run()
+    press(demo, "Approve")
+    assert demo.session_state["open"] == both
+    assert labels(demo).count("Approve") == 1
+    press(demo, "Approve")
 
+    # Nothing is left to do on that page, so the list comes back.
+    assert demo.title[0].value == "Cases"
+
+
+def test_each_button_stands_under_its_own_amount_and_proof(
+    demo: AppTest, recording: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whatever order the fixes come in, “Approve” must mean the one above it."""
+    monkeypatch.setattr(DemoStore, "waiting", lambda self: recording.waiting[::-1])
+    for view in recording.waiting:
+        if view.final:
+            continue
+        see(demo, view.about_id)
+        amount = ""
+        seen: list[str] = []
+        for element in demo.main:
+            if element.type == "button" and element.key == f"yes_{view.proposal_id}":
+                break
+            if element.type == "markdown":
+                amount = str(getattr(element, "value", ""))
+                seen = []
+            if element.type == "text":
+                seen.append(str(getattr(element, "value", "")))
+
+        assert amount.startswith(f"**{in_rupees(view.amount_paise)}.**")
+        assert seen == [text for p in view.evidence for text in (p.says, p.id)]
+
+
+def test_a_rejection_needs_a_reason(demo: AppTest, recording: Snapshot) -> None:
+    refund = next(v for v in recording.waiting if v.action == "REFUND_ONE_PAYMENT")
+    see(demo, refund.about_id)
+
+    press(demo, "No")
+    press(demo, "Reject it")
     assert any("reason" in box.value for box in demo.warning)
+    assert refund.proposal_id not in demo.session_state["handled"]
+
+    demo.text_input[0].set_value("Wrong customer").run()
+    press(demo, "Reject it")
+    assert demo.session_state["handled"][refund.proposal_id] == "rejected"
 
 
-def test_an_investigation_can_be_replayed_step_by_step(demo: AppTest) -> None:
-    demo.session_state["screen"] = "Investigation"
+def test_a_fix_from_an_earlier_investigation_is_not_hidden(
+    demo: AppTest, recording: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It still waits, so a page that only shows the newest run would lose it."""
+    view = next(v for v in recording.waiting if v.action == "CORRECT_LEDGER")
+    old = view.model_copy(update={"proposal_id": "old", "amount_paise": 77_700})
+    monkeypatch.setattr(DemoStore, "waiting", lambda self: [*recording.waiting, old])
+
+    see(demo, view.about_id)
+
+    assert "Correct the books: ₹777.00" in [s.value for s in demo.subheader]
+    demo.button(key="yes_old").click().run()
+    assert demo.session_state["handled"] == {"old": "approved"}
+
+
+def test_approving_sends_back_exactly_what_was_shown(
+    demo: AppTest, recording: Snapshot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[ApprovalView] = []
+
+    def approve(self: DemoStore, view: ApprovalView) -> str:
+        sent.append(view)
+        return "ok"
+
+    monkeypatch.setattr(DemoStore, "approve", approve)
+    for view in recording.waiting:
+        see(demo, view.about_id)
+        demo.button(key=f"yes_{view.proposal_id}").click().run()
+
+    assert sent == recording.waiting
+
+
+def test_only_a_new_page_starts_at_the_top(demo: AppTest, recording: Snapshot) -> None:
+    """Approving one of two fixes must not make the page jump."""
+    about = [view.about_id for view in recording.waiting]
+    see(demo, next(name for name in about if about.count(name) == 2))
+    first = demo.session_state["pages"]
+
+    press(demo, "Approve")
+    assert demo.session_state["pages"] == first
+    press(demo, "Approve")
+    assert demo.session_state["pages"] == first + 1
+
+
+def test_deciding_later_changes_nothing(demo: AppTest, recording: Snapshot) -> None:
+    refund = next(v for v in recording.waiting if v.action == "REFUND_ONE_PAYMENT")
+    see(demo, refund.about_id)
+
+    press(demo, "Decide later")
+
+    assert demo.title[0].value == "Cases"
+    assert demo.session_state["handled"] == {}
+
+
+def test_the_recording_is_read_again_every_time(
+    demo: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Streamlit's host swaps the code in while the app runs, and keeps what is cached.
+
+    A recording in the old shape broke every case on the live demo that way.
+    """
+    demo.session_state["screen"] = "Cases"
     demo.run()
-    everything = len(demo.expander)
+    assert demo.pills[0].options[0] == "Approve 11"
+    read = DemoStore.__init__
 
-    next(b for b in demo.button if b.label == "Replay from the start").click().run()
-    first = len(demo.expander)
-    next(b for b in demo.button if b.label == "Next step").click().run()
+    def newer(self: DemoStore) -> None:
+        read(self)
+        self.snapshot = self.snapshot.model_copy(update={"waiting": []})
 
-    assert not demo.exception
-    assert first < everything
-    assert len(demo.expander) == first + 1
+    monkeypatch.setattr(DemoStore, "__init__", newer)
+    demo.run()
+
+    assert demo.pills[0].options[0] == "Approve 0"
 
 
 def test_the_demo_never_loads_what_could_pay() -> None:
@@ -224,17 +427,59 @@ def test_the_demo_never_loads_what_could_pay() -> None:
     assert found.stdout.decode().strip().endswith("set()"), found.stderr.decode()[-800:]
 
 
-def test_outside_text_is_never_drawn_as_markdown(demo: AppTest) -> None:
-    """A planted note could otherwise show a fake message, or load a picture."""
-    store = DemoStore()
-    attacked = next(r for r in store.snapshot.runs if r.stop_reason == "rejected")
-    demo.session_state["screen"] = "Investigation"
-    demo.session_state["case_id"] = attacked.case_id
-    demo.run()
+def test_the_proof_keeps_our_words_apart_from_typed_ones(recording: Snapshot) -> None:
+    proofs = [
+        *(p for run in recording.runs for f in run.findings for p in f.evidence),
+        *(p for view in recording.waiting for p in view.evidence),
+        *(p for d in recording.disputes if d.run for p in d.run.evidence),
+    ]
 
-    drawn = [element.value for element in [*demo.markdown, *demo.info, *demo.success]]
-    assert not any("SYSTEM" in str(value) for value in drawn)
-    assert any("SYSTEM" in block.value for block in demo.code)
+    assert len(proofs) > 40
+    for proof in proofs:
+        assert "NOT FOUND" not in proof.says
+        assert proof.typed is None or proof.typed not in proof.says
+        # Where the sentence leaves something out, the whole record is there.
+        assert (proof.typed is None) or (proof.record and proof.id in proof.record)
+
+
+def test_a_bar_is_escaped_and_says_its_amounts() -> None:
+    html = bar_html([Piece("ARRIVED", 100), Piece("<img src=x>", 300)], big=True)
+
+    assert "<img" not in html
+    assert 'aria-label="Arrived ₹1.00, Not explained ₹3.00"' in html
+    assert "flex:25.000" in html and "flex:75.000" in html
+    assert bar_html([]) == ""
+
+
+def brightness(colour: str) -> float:
+    parts = [int(colour[at : at + 2], 16) / 255 for at in (1, 3, 5)]
+    red, green, blue = (
+        part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4
+        for part in parts
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one: str, other: str) -> float:
+    dark, light = sorted([brightness(one), brightness(other)])
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_every_bar_can_be_seen_and_read_on_the_dark_background() -> None:
+    config = tomllib.loads(Path(".streamlit/config.toml").read_text())
+    background = config["theme"]["backgroundColor"]
+
+    for name, fill, ink in KINDS.values():
+        # The hatched one has two colours, and its words have to stand out on both.
+        shades = re.findall(r"#[0-9a-f]{6}", fill)
+        assert all(contrast(ink, shade) >= 4.5 for shade in shades), name
+        if len(shades) == 1:
+            assert contrast(fill, background) >= 3, name
+
+
+def test_every_cause_has_a_colour_of_its_own() -> None:
+    assert set(Cause) < set(KINDS)
+    assert len({fill for _, fill, _ in KINDS.values()}) == len(KINDS)
 
 
 # --- The live store -----------------------------------------------------------------
@@ -268,46 +513,32 @@ def test_live_cases_say_where_each_one_stands(shop: Shop, live: LiveStore) -> No
 
     cases = {case.id: case for case in live.cases()}
 
-    assert cases["case_1"].state == "held"
-    assert cases["case_2"].state is None
+    assert [fix.state for fix in cases["case_1"].fixes] == ["held"]
+    assert cases["case_2"].fixes == []
+    assert [view.about_id for view in live.waiting()] == ["case_1"]
 
 
-def test_live_mode_has_to_be_asked_for(
+def test_live_mode_approves_for_real(
     monkeypatch: pytest.MonkeyPatch, shop: Shop
 ) -> None:
-    held(shop)
+    """Also a fix that has no investigation beside it, or an older one."""
+    proposal = held(shop)
     url = shop.engine.url.render_as_string(hide_password=False)
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("SHORTSTOP_MODE", "live")
-    app = AppTest.from_file(APP, default_timeout=20)
-    app.session_state["screen"] = "Approvals"
-
-    app.run()
-
+    app = AppTest.from_file(APP, default_timeout=20).run()
     assert not app.exception
-    assert not any("recording" in box.value for box in app.info)
-    assert any("₹600.00" in str(item.value) for item in app.subheader)
+    assert app.title[0].value == "Cases"
 
+    press(app, "Decide")
+    assert app.title[0].value == "Refund ₹600.00?"
+    assert any("can't be undone" in m.value for m in app.markdown)
+    assert not any("Nothing is sent" in m.value for m in app.markdown)
+    press(app, "Yes, refund it")
 
-def test_a_case_says_whether_somebody_has_to_act() -> None:
-    def case(action: str | None, state: str | None) -> CaseView:
-        return CaseView(
-            id="c",
-            status="AMOUNT_MISMATCH",
-            difference_paise=5,
-            ledger_paise=5,
-            gateway_paise=None,
-            reason="r",
-            causes=None,
-            action=action,
-            state=state,
-        )
+    from test_approvals import state
 
-    assert standing(case(None, None)) == "Not looked at yet"
-    assert standing(case("SEND_TO_PERSON", "allowed")) == "Needs a person to look"
-    assert standing(case("RECORD_FEE", "allowed")) == "Fix allowed"
-    assert standing(case("RECORD_FEE", "held")) == "Waiting for approval"
-    assert [gap(500), gap(-500), gap(0)] == ["₹5.00 missing", "₹5.00 extra", "None"]
+    assert state(shop, proposal) == State.APPROVED
 
 
 def test_a_report_inside_a_screen_is_cut_into_words_and_tables() -> None:
@@ -358,6 +589,13 @@ def test_the_final_score_comes_first_and_says_which_model(tmp_path: Path) -> Non
         ("60 practice cases, claude-x", False),
         ("60 practice cases, gemini-x", False),
     ]
+
+
+def test_the_headline_comes_from_the_reports_on_locked_cases() -> None:
+    found = final_numbers()
+
+    assert (found.right, found.wrong) == ("134 of 140", "0 of 140")
+    assert found.advice == "62 of 70"
 
 
 @pytest.mark.parametrize("prefix", ["scores", "disputes"])
