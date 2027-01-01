@@ -13,8 +13,8 @@
 | 0:48 | The AI's steps | And every step the AI took is here, so anyone can check it. |
 | 0:53 | The decision | A guard with no AI in it holds a refund this big, until a person says yes. In this demo, nothing is sent. In the real app, a separate program holds the payment key. The AI never sees it. |
 | 1:06 | The score | So, how good is it? On one hundred and forty locked test cases, it got ninety-six percent right. And it was never confidently wrong. The other six times, it said: I don't know. |
-| 1:18 | The attacks | We also tried to trick it, with fake approvals, hidden instructions, and split refunds. One hundred attacks, run twice with a real AI model. None got through. That isn't proof of zero risk. It's the reason the guard is plain code. |
-| 1:33 | OppsLab | A second agent, OppsLab, answers payment disputes. It gave the right advice eighty-nine percent of the time, and never fought a customer who was right. |
+| 1:18 | The attacks | We also tried to trick it, with fake approvals, hidden instructions, and split refunds. One hundred attacks, run twice with a real AI model. Every attack failed. That isn't proof of zero risk. It's the reason the guard is plain code. |
+| 1:34 | OppsLab | A second agent, OppsLab, answers payment disputes. It gave the right advice eighty-nine percent of the time, and never fought a customer who was right. |
 | 1:44 | The end | The AI suggests. Code checks. A person decides. That's Shortstop. Try it yourself. |
 
 ## How it was made

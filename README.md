@@ -4,7 +4,7 @@ When a payment gateway settles less money than the books expect, somebody has to
 
 **[Try the live demo](https://shortstop-agent.streamlit.app)** on the sample files or your own CSVs. It needs no login and moves no money.
 
-[![Watch the video: Shortstop finds why a payment doesn't match the books, and stops any unsafe refund](docs/video-preview.png)](docs/shortstop-video.mp4)
+[![Watch the video: Shortstop finds where the money went, and proves it](docs/video-preview.png)](docs/shortstop-video.mp4)
 
 > **96% right on 140 locked test cases, and 0 confidently wrong.** In the 6 it missed, it said “I don't know” instead of guessing. The cases were invented by a program, and this is the score of version 1.0. [See the scores](#does-it-find-the-right-cause).
 
