@@ -2,6 +2,13 @@
 
 Newest first. What is left is in `TODO.md`.
 
+## 2027-01-01
+
+### The new screens, checked once more
+- All 32 example items were opened in a real browser, each at either phone or desktop size, together with Start and Results. Both sample files were uploaded by hand, at desktop and phone size, without an AI key. No errors, and nothing was wider than the screen.
+- Approving, rejecting and refusing a rejection without a reason work.
+- Fixed: after two decisions the list said “The first 1 can't be undone”.
+
 ## 2026-12-31
 
 ### The live demo was broken for some minutes

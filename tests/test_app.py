@@ -389,6 +389,25 @@ def test_deciding_later_changes_nothing(demo: AppTest, recording: Snapshot) -> N
     assert demo.session_state["handled"] == {}
 
 
+@pytest.mark.parametrize(
+    ("left", "says"),
+    [
+        (3, "The first 3 can't be undone. The others only change the books."),
+        (1, "The first one can't be undone. The others only change the books."),
+    ],
+)
+def test_the_list_counts_what_cannot_be_undone(
+    demo: AppTest, recording: Snapshot, left: int, says: str
+) -> None:
+    final = [view.proposal_id for view in recording.waiting if view.final]
+    demo.session_state["handled"] = dict.fromkeys(final[left:], "rejected")
+    demo.session_state["screen"] = "Cases"
+
+    demo.run()
+
+    assert says in [line.value for line in demo.markdown]
+
+
 def test_the_recording_is_read_again_every_time(
     demo: AppTest, monkeypatch: pytest.MonkeyPatch
 ) -> None:

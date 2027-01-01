@@ -120,8 +120,9 @@ def show_list(items: Sequence[Item]) -> None:
         return
     if any(item.final for item in listed):
         final = sum(item.final for item in listed)
+        first = "one" if final == 1 else final
         st.write(
-            f"The first {final} can't be undone. The others only change the books."
+            f"The first {first} can't be undone. The others only change the books."
             if final < len(listed)
             else "These can't be undone."
         )
