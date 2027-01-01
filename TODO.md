@@ -4,7 +4,6 @@ Finished tasks move to `PROGRESS.md`.
 
 ## Needs the user
 
-- [ ] Decide whether to make the video again. It still shows the old screens.
 - [ ] Give the Streamlit app a Gemini key of its own, from a new project. Then the two apps no longer share the free requests.
 - [ ] For the free mode, create a Gemini key at aistudio.google.com and put it in `.env`.
 - [ ] Decide whether small refunds should still go out without a person. In the attack test, 25 of 100 got past the guard alone because of this.
