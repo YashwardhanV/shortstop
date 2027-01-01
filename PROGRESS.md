@@ -8,7 +8,7 @@ Newest first. What is left is in `TODO.md`.
 - `docs/shortstop-video.mp4` shows the three dark screens, in 1:55 with a voice and captions. It follows the sample files through the live demo with real Gemini, and no script plays the AI's part. `docs/video.md` has the words and how it was made.
 - The sound was transcribed by a second program to check it. That heard “None got through” as “One got through”, so the line is now “Every attack failed”.
 - The sample files were run on the live demo three times today. Gemini found the double charge each time.
-- The live demo still ran the old code 20 minutes after the push. The list in the video is framed on its rows, because the line above them had the mistake that is already fixed on `main`.
+- The live demo still ran the old code half an hour after the push, and the next push brought it up to date within two minutes. The list in the video is framed on its rows, because the line above them had the mistake that is already fixed on `main`.
 
 ### Gemini finds the double charge on the live demo
 - The sample files were run on the live demo with Gemini and 12 lookups. It took just under two minutes. All 7 cases came out right: it found the double charge, the dispute and the mistyped ID, and said that it found no cause for the deduction that nothing explains. With 8 lookups it had missed the double charge. This is a single run.
