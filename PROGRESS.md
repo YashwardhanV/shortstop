@@ -4,6 +4,9 @@ Newest first. What is left is in `TODO.md`.
 
 ## 2027-01-01
 
+### Gemini finds the double charge on the live demo
+- The sample files were run on the live demo with Gemini and 12 lookups. It took just under two minutes. All 7 cases came out right: it found the double charge, the dispute and the mistyped ID, and said that it found no cause for the deduction that nothing explains. With 8 lookups it had missed the double charge. This is a single run.
+
 ### The new screens, checked once more
 - All 32 example items were opened in a real browser, each at either phone or desktop size, together with Start and Results. Both sample files were uploaded by hand, at desktop and phone size, without an AI key. No errors, and nothing was wider than the screen.
 - Approving, rejecting and refusing a rejection without a reason work.
